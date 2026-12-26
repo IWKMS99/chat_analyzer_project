@@ -6,3 +6,5 @@ uv run ruff check .
 uv run pytest -q
 corepack pnpm install --frozen-lockfile
 corepack pnpm --filter @chat-analyzer/web build
+corepack pnpm --filter @chat-analyzer/web test:smoke
+corepack pnpm --filter @chat-analyzer/web build:offline

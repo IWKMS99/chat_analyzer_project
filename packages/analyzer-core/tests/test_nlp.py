@@ -1,3 +1,4 @@
+from chat_analyzer_core.engine import nlp_processor
 from chat_analyzer_core.engine.nlp_processor import extract_emojis_from_text, process_texts_spacy
 
 
@@ -17,3 +18,15 @@ def test_sentiment_keeps_negations():
     result = process_texts_spacy(["не хорошо", "not good"], batch_size=8, n_process=1)
     assert result.sentiment_scores[0] < 0
     assert result.sentiment_scores[1] < 0
+
+
+def test_missing_english_model_still_tokenizes_when_russian_is_installed(monkeypatch):
+    ru = nlp_processor.spacy.blank("ru")
+    monkeypatch.setattr(nlp_processor, "_load_model", lambda name: ru if name.startswith("ru") else None)
+    nlp_processor.get_nlp_models.cache_clear()
+    try:
+        result = process_texts_spacy(["хорошо", "awesome"])
+        assert result.tokens_per_text[1] == ["awesome"]
+        assert all(score > 0 for score in result.sentiment_scores)
+    finally:
+        nlp_processor.get_nlp_models.cache_clear()

@@ -64,3 +64,6 @@ apps/web/tailwind.config.d.ts
 
 # Local runtime data
 backend_data/
+
+.taste-skill/
+apps/web/dist-offline/

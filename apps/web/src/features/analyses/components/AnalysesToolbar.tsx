@@ -1,88 +1,147 @@
+import { useState } from "react";
+import { RefreshCw, Search, Trash2 } from "lucide-react";
 import type { AnalysisListItem } from "@chat-analyzer/api-contracts";
-
-import { cn } from "../../../lib/utils";
 import { useI18n } from "../../i18n/useI18n";
+import { Pager } from "../../dashboard/components/Pager";
+import { HISTORY_LIMIT } from "../hooks/useAnalysesScreen";
 
 interface Props {
   items: AnalysisListItem[];
-  activeAnalysisId: string | null;
-  onSelect: (analysisId: string) => void;
-  onDelete: (analysisId: string) => void;
-  deletingId: string | null;
+  onSelect: (id: string) => void;
+  onDelete: (id: string) => void;
+  deletingId?: string;
+  busy: boolean;
+  onRefresh: () => void;
+  refreshing: boolean;
+  loading: boolean;
+  failed: boolean;
 }
 
-const STATUS_CLASS: Record<string, string> = {
-  queued: "bg-slate-100 text-slate-700",
-  running: "bg-amber-100 text-amber-800",
-  done: "bg-emerald-100 text-emerald-800",
-  failed: "bg-rose-100 text-rose-700",
-};
+const PAGE_SIZE = 6;
 
-export function AnalysesToolbar({ items, activeAnalysisId, onSelect, onDelete, deletingId }: Props) {
-  const { t } = useI18n();
+export function AnalysesToolbar(props: Props) {
+  const { items, busy, deletingId, onSelect, onDelete, onRefresh, loading, refreshing, failed } = props;
+  const { locale } = useI18n();
+  const ru = locale === "ru";
+  const [filter, setFilter] = useState("");
+  const [current, setCurrent] = useState(0);
+  const labels: Record<string, string> = {
+    queued: ru ? "В очереди" : "Queued",
+    running: ru ? "В работе" : "Running",
+    done: ru ? "Готов" : "Ready",
+    failed: ru ? "Ошибка" : "Failed",
+  };
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const records = items
+    .map(({ analysis_id: id, created_at, status, progress_pct }) => ({
+      id,
+      status,
+      date: dates.format(new Date(created_at)),
+      label: (labels[status] || status) + (status === "running" ? " " + progress_pct + "%" : ""),
+    }))
+    .filter((row) =>
+      [row.id, row.date, row.label].some((value) =>
+        value.toLowerCase().includes(filter.trim().toLowerCase()),
+      ),
+    );
+  const page = Math.max(0, Math.min(current, Math.ceil(records.length / PAGE_SIZE) - 1));
+
+  function confirmDelete(id: string) {
+    const report = "#" + id.slice(0, 8);
+    const prompt = ru
+      ? `Удалить отчёт ${report} и файл чата с сервера? Восстановить их не получится.`
+      : `Delete report ${report} and its chat file from the server? This cannot be undone.`;
+    if (window.confirm(prompt)) onDelete(id);
+  }
 
   return (
-    <section className="surface p-4">
-      <p className="text-sm font-semibold text-ink">{t("analyze.list.title")}</p>
-
-      {items.length === 0 && <p className="mt-2 text-sm text-slate-600">{t("analyze.list.empty")}</p>}
-
+    <section className="srv-box srv-history">
+      <div className="srv-row">
+        <h2>{ru ? "История отчётов" : "Report history"}</h2>
+        <button
+          className="srv-btn srv-icon"
+          type="button"
+          disabled={refreshing}
+          onClick={onRefresh}
+          aria-label={ru ? "Обновить историю" : "Refresh history"}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {loading && (
+        <p role="status" className="srv-note">
+          {ru ? "Загружаем историю…" : "Loading history…"}
+        </p>
+      )}
+      {failed && (
+        <p role="alert" className="srv-error">
+          {ru
+            ? "Не удалось загрузить историю. Проверьте, запущен ли API, и обновите список."
+            : "History unavailable. Check the API connection and refresh the list."}
+        </p>
+      )}
+      {!loading && !failed && !items.length && (
+        <p className="srv-note">
+          {ru
+            ? "Здесь появятся отчёты по чатам, которые вы отправите на сервер."
+            : "Reports for chats uploaded to the server will appear here."}
+        </p>
+      )}
       {items.length > 0 && (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {items.map((item) => {
-            const active = activeAnalysisId === item.analysis_id;
-            const statusLabel =
-              item.status === "queued"
-                ? t("status.queued")
-                : item.status === "running"
-                  ? t("status.running")
-                  : item.status === "done"
-                    ? t("status.done")
-                    : item.status === "failed"
-                      ? t("status.failed")
-                      : item.status;
-
-            return (
-              <article
-                key={item.analysis_id}
-                className={cn(
-                  "rounded-2xl border p-3 transition",
-                  active ? "border-[var(--color-accent-strong)] bg-[var(--color-accent-soft)]/35" : "border-slate-200 bg-white/70"
-                )}
-              >
+        <>
+          <label className="srv-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder={ru ? "Номер, дата или статус" : "ID, date or status"}
+              aria-label={ru ? "Поиск по истории" : "Search history"}
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+                setCurrent(0);
+              }}
+            />
+          </label>
+          {items.length === HISTORY_LIMIT && (
+            <small>{ru ? `Последние ${HISTORY_LIMIT} отчётов` : `Last ${HISTORY_LIMIT} reports`}</small>
+          )}
+          {!records.length && (
+            <p className="srv-note" role="status">
+              {ru ? "Ничего не найдено" : "No matches"}
+            </p>
+          )}
+          <ul>
+            {records.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(({ id, status, date, label }) => (
+              <li className="srv-row" key={id}>
                 <button
                   type="button"
-                  className="w-full text-left"
-                  onClick={() => onSelect(item.analysis_id)}
-                  aria-label={`Open analysis ${item.analysis_id}`}
+                  className="srv-entry"
+                  title={id}
+                  disabled={busy || !!deletingId}
+                  onClick={() => onSelect(id)}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-sm text-slate-700">{item.analysis_id.slice(0, 8)}</p>
-                    <span className={cn("rounded-full px-2 py-1 text-xs font-semibold", STATUS_CLASS[item.status] || STATUS_CLASS.queued)}>
-                      {statusLabel}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-500">{t("analyze.list.created", { value: new Date(item.created_at).toLocaleString() })}</p>
+                  <span>
+                    #{id.slice(0, 8)}
+                    <small>{date}</small>
+                  </span>
+                  <span className="srv-status" data-state={status}>
+                    {label}
+                  </span>
                 </button>
-
                 <button
                   type="button"
-                  className="mt-3 rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-                  onClick={() => {
-                    const ok = window.confirm(t("analyze.list.deleteConfirm", { id: item.analysis_id.slice(0, 8) }));
-                    if (ok) {
-                      onDelete(item.analysis_id);
-                    }
-                  }}
-                  disabled={Boolean(deletingId)}
-                  aria-label={`Delete analysis ${item.analysis_id}`}
+                  className="srv-btn srv-icon srv-delete"
+                  disabled={!!deletingId || busy}
+                  aria-label={(ru ? "Удалить отчёт " : "Delete report ") + id.slice(0, 8)}
+                  onClick={() => confirmDelete(id)}
                 >
-                  {deletingId === item.analysis_id ? `${t("analyze.list.delete")}...` : t("analyze.list.delete")}
+                  <Trash2 size={16} />
                 </button>
-              </article>
-            );
-          })}
-        </div>
+              </li>
+            ))}
+          </ul>
+          <Pager page={page} total={records.length} size={PAGE_SIZE} onChange={setCurrent} />
+        </>
       )}
     </section>
   );

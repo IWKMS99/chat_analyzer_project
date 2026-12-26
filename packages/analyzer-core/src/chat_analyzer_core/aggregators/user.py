@@ -10,6 +10,7 @@ from .stats import hist_median, logger
 class UserAggregator(BaseAggregator):
     def __init__(self):
         self.message_counts = Counter()
+        self.text_counts = Counter()
         self.sum_text_len = Counter()
         self.chain_hist = defaultdict(Counter)
         self.chain_sum = Counter()
@@ -32,13 +33,17 @@ class UserAggregator(BaseAggregator):
     def update(self, chunk: pd.DataFrame) -> None:
         if chunk.empty:
             return
-        ordered = chunk.sort_values("date")
-        for _, row in ordered[["from", "text_length", "date_only", "date"]].iterrows():
-            sender = str(row["from"])
-            dt = pd.Timestamp(row["date"])
+        ordered = chunk.sort_values("date", kind="stable")
+        text = ordered.loc[ordered["text_length"].gt(0)]
+        if "is_deleted" in text:
+            text = text.loc[~text["is_deleted"]]
+        lengths = text.groupby("from", observed=True)["text_length"]
+        self.sum_text_len.update(lengths.sum().to_dict())
+        self.text_counts.update(lengths.size().to_dict())
+        columns = ["from", "date_only", "date"]
+        for sender, day, dt in ordered[columns].itertuples(index=False, name=None):
             self.message_counts[sender] += 1
-            self.sum_text_len[sender] += int(row["text_length"])
-            self._daily_by_user[(str(row["date_only"]), sender)] += 1
+            self._daily_by_user[(str(day), sender)] += 1
 
             if self._prev_date is not None and dt < self._prev_date:
                 self._out_of_order += 1
@@ -69,11 +74,8 @@ class UserAggregator(BaseAggregator):
     def result(self) -> Dict[str, pd.DataFrame | Dict[str, float]]:
         self.finalize()
         counts = pd.Series(dict(self.message_counts), name="count").sort_values(ascending=False)
-        avg_len = {
-            user: (self.sum_text_len[user] / cnt if cnt else 0.0)
-            for user, cnt in self.message_counts.items()
-        }
-        avg_len_series = pd.Series(avg_len, name="avg_text_length").sort_values(ascending=False)
+        avg_len = {user: self.sum_text_len[user] / cnt for user, cnt in self.text_counts.items()}
+        avg_len_series = pd.Series(avg_len, name="avg_text_length", dtype=float).sort_values(ascending=False)
 
         chains_rows = []
         for user, ccount in self.chain_count.items():

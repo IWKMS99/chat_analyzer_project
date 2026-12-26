@@ -730,6 +730,21 @@ def _chart_social_edited(dataset_name: str, rows: DatasetRows) -> ChartDefinitio
     )
 
 
+def _chart_count_by(category: str) -> Callable[[str, DatasetRows], ChartDefinition | None]:
+    def build(dataset_name: str, rows: DatasetRows) -> ChartDefinition | None:
+        return _safe_chart(
+            dataset_name,
+            rows,
+            mark="bar",
+            x_field=category,
+            x_type="nominal",
+            y_field="count",
+            semantic_kind="categorical_breakdown",
+            chart_kind="bar",
+        )
+    return build
+
+
 def _chart_anomaly_anomalies(dataset_name: str, rows: DatasetRows) -> ChartDefinition:
     return _safe_chart(
         dataset_name,
@@ -833,12 +848,14 @@ _REGISTRY: dict[tuple[str, str], Callable[[str, DatasetRows], ChartDefinition | 
     ("user", "chains"): _chart_user_chains,
     ("user", "daily_by_user"): _chart_user_daily_by_user,
     ("message", "lengths"): _chart_message_lengths,
+    ("message", "media"): _chart_count_by("media_type"),
     ("message", "question_ratio"): _chart_message_question_ratio,
     ("message", "short_long_hourly"): _chart_message_short_long_hourly,
     ("dialog", "reply_edges"): _chart_dialog_reply_edges,
     ("dialog", "pair_median"): _chart_dialog_pair_median,
     ("dialog", "hour_median"): _chart_dialog_hour_median,
     ("social", "reactions_received"): _chart_social_reactions_received,
+    ("social", "reactions"): _chart_count_by("reaction"),
     ("social", "reply_edges"): _chart_social_reply_edges,
     ("social", "edited"): _chart_social_edited,
     ("nlp", "keywords"): _chart_nlp_keywords,

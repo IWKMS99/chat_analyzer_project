@@ -1,0 +1,189 @@
+import notices from "../../notices.txt?raw";
+import { useRef, useState } from "react";
+import { Check, FileUp, ShieldCheck } from "lucide-react";
+import type { Selection } from "./useArchive";
+import { Dialog, useFormat } from "./ui";
+import { offline } from "../app/hooks/useUrlState";
+
+function Steps() {
+  const { L } = useFormat();
+  return (
+    <ol className="steps">
+      <li>
+        {L(
+          "Откройте чат в Telegram Desktop на компьютере.",
+          "Open the chat in Telegram Desktop on your computer.",
+        )}
+      </li>
+      <li>
+        {L("В меню чата выберите «Экспорт истории чата».", "In the chat menu choose “Export chat history”.")}
+      </li>
+      <li>
+        {L(
+          "Выберите формат JSON и сохраните историю. Сами файлы и фото можно не скачивать.",
+          "Choose JSON and export. You can skip downloading media files.",
+        )}
+      </li>
+      <li>{L("Откройте здесь файл result.json.", "Open result.json here.")}</li>
+    </ol>
+  );
+}
+export function ArchiveDialog({
+  selection,
+  open,
+  onClose,
+  picker,
+  loading,
+}: {
+  selection?: Selection;
+  open: (file?: File, index?: number) => void;
+  onClose: () => void;
+  picker: boolean;
+  loading: boolean;
+}) {
+  const { num, L } = useFormat();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [query, set] = useState("");
+  const info = selection?.info;
+  const [drag, setDrag] = useState(false);
+  const options = info?.chats
+    .map((chat, index) => ({ ...chat, index }))
+    .filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <Dialog
+      title={picker ? L("Чаты", "Chats") : L("Открыть чат Telegram", "Open Telegram chat")}
+      onClose={onClose}
+    >
+      {picker && info && (
+        <>
+          {info.chats.length > 6 && (
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => set(e.target.value)}
+              aria-label={L("Найти чат", "Find chat")}
+              placeholder={L("Найти чат", "Find chat")}
+            />
+          )}
+          <div className="chat-options">
+            {options?.map((c) => (
+              <button
+                key={c.index}
+                disabled={!c.count || loading}
+                onClick={() => (info.index === c.index ? onClose() : open(undefined, c.index))}
+              >
+                {info.index === c.index && <Check />}
+                <span>{c.name}</span>
+                <small>{num(c.count)}</small>
+              </button>
+            ))}
+            {!options?.length && <p>{L("Чатов не найдено", "No chats found")}</p>}
+          </div>
+          <p className="note">
+            {L(
+              "Пропущено служебных, повторных и некорректных записей",
+              "Skipped service, duplicate and invalid records",
+            )}{" "}
+            · {num(info.skipped)}
+          </p>
+        </>
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) open(f);
+        }}
+      />
+      <button
+        className={"drop-zone" + (drag ? " drag" : "")}
+        disabled={loading}
+        onClick={() => fileInput.current?.click()}
+        onDragOver={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          setDrag(true);
+        }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const f = e.dataTransfer.files[0];
+          if (f) open(f);
+        }}
+      >
+        <FileUp size={28} />
+        <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
+        <span>{L("Один чат или весь экспорт до 128 МиБ", "One chat or a full export up to 128 MiB")}</span>
+      </button>
+      <p className="privacy-note">
+        <ShieldCheck />
+        {L(
+          "Файл обрабатывается в этой вкладке и никуда не отправляется.",
+          "Processed in this tab. Nothing gets uploaded.",
+        )}
+      </p>
+      {!picker && (
+        <>
+          <h3>{L("Как получить файл", "How to export")}</h3>
+          <Steps />
+        </>
+      )}
+      {!selection?.demo && (
+        <button className="btn" disabled={loading} onClick={() => open()}>
+          {L("Открыть демочат", "Open demo chat")}
+        </button>
+      )}
+    </Dialog>
+  );
+}
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  const { L } = useFormat();
+  return (
+    <Dialog title={L("Как это работает", "How it works")} onClose={onClose}>
+      <p>
+        {L(
+          "Демочат вымышленный. Откройте свой JSON или перетащите его на экран. В полном экспорте переключайте чаты по названию сверху.",
+          "The demo is fictional. Open your JSON or drop it on the dashboard. For account exports, switch chats via the name at the top.",
+        )}
+      </p>
+      <Steps />
+      <h3>{L("Где хранится переписка", "Where messages live")}</h3>
+      <p>
+        {L(
+          "Локальный режим хранит чат в памяти вкладки до перезагрузки или замены файла. Сохраняются только язык и тема.",
+          "Local mode holds chats in memory until you reload or replace the file. Only language and theme are saved.",
+        )}
+      </p>
+      {!offline && (
+        <p>
+          {L(
+            "В разделе «Серверные отчёты» выбранный там файл загружается на сервер. Отчёты видят все, у кого есть доступ к этому серверу.",
+            "Files you submit in Server reports go to your server. Anyone with access to it can view the reports.",
+          )}
+        </p>
+      )}
+      <h3>{L("Как считаются показатели", "How metrics work")}</h3>
+      <p>
+        {L(
+          "Время берём из поля date. При явном часовом поясе или единственной метке Unix пересчитываем в UTC. Дни считаем по календарю.",
+          "We use the clock in date, converting explicit offsets or Unix-only timestamps to UTC. Days follow the calendar.",
+        )}
+      </p>
+      <p>
+        {L(
+          "Для времени ответа берём медиану прямых ответов другим людям, когда обе реплики есть в файле. Фильтр действует на ответ.",
+          "Reply time is the median delay of explicit replies to other people when both messages exist. Filters apply to the reply.",
+        )}
+      </p>
+      <details className="notices">
+        <summary>{L("Лицензии", "Licenses")}</summary>
+        <p>{notices}</p>
+      </details>
+    </Dialog>
+  );
+}

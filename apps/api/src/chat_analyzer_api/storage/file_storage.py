@@ -46,8 +46,7 @@ class FileStorage(StorageBackend):
         if not path:
             return
         resolved = self._resolve(path)
-        if resolved.exists() and resolved.is_file():
-            resolved.unlink()
+        resolved.unlink(missing_ok=True)
 
     def exists(self, path: str) -> bool:
         return self._resolve(path).exists()

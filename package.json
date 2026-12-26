@@ -6,7 +6,8 @@
   "scripts": {
     "web:dev": "pnpm --filter @chat-analyzer/web dev",
     "web:build": "pnpm --filter @chat-analyzer/web build",
-    "web:smoke": "pnpm --filter @chat-analyzer/web test:smoke"
+    "web:smoke": "pnpm --filter @chat-analyzer/web test:smoke",
+    "web:offline": "pnpm --filter @chat-analyzer/web build:offline"
   },
   "pnpm": {
     "overrides": {

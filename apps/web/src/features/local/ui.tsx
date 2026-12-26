@@ -1,0 +1,161 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { X, ArrowRight } from "lucide-react";
+import { useI18n } from "../i18n/useI18n";
+import type { Kind } from "./engine";
+
+export const DAY = 86400000;
+export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const shiftDay = (date: string, by: number) => isoDay(Date.parse(date) + by * DAY);
+export const dayCount = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1;
+export const pad = (n: number) => String(n).padStart(2, "0");
+export function useFormat() {
+  const { ru, L, locale } = useI18n();
+  const language = ru ? "ru-RU" : "en-GB";
+  const num = (n: number) => n.toLocaleString(language);
+  const pct = (n: number) =>
+    n.toLocaleString(language, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1 });
+  const date = (v: string | number, year = false) =>
+    new Date(v)
+      .toLocaleDateString(language, {
+        day: "numeric",
+        month: "short",
+        year: year ? "numeric" : undefined,
+        timeZone: "UTC",
+      })
+      .replace(" г.", "")
+      .replace(".", "");
+  const range = (a: string, b: string) =>
+    a === b ? date(a, true) : date(a, a.slice(0, 4) !== b.slice(0, 4)) + " – " + date(b, true);
+  const duration = (s: number | null) =>
+    s === null
+      ? "—"
+      : s >= 3600
+        ? Math.floor(s / 3600) + L(" ч ", "h ") + Math.floor((s / 60) % 60) + L(" мин", "m")
+        : s >= 60
+          ? Math.floor(s / 60) + L(" мин ", "m ") + Math.floor(s % 60) + L(" с", "s")
+          : num(s) + L(" с", "s");
+  const kinds: Record<Kind, string> = {
+    text: L("Текст", "Text"),
+    photo: L("Фото", "Photos"),
+    voice: L("Голосовые", "Voice notes"),
+    video: L("Видео", "Video"),
+    sticker: L("Стикеры", "Stickers"),
+    file: L("Файлы", "Files"),
+    other: L("Другое", "Other"),
+  };
+  const weekdays = L("Пн Вт Ср Чт Пт Сб Вс", "Mon Tue Wed Thu Fri Sat Sun").split(" ");
+  return { num, range, pct, duration, date, kinds, weekdays, L, locale };
+}
+
+export function Dialog({
+  title,
+  children,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { L } = useI18n();
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      className="popup"
+      ref={dialog}
+      aria-labelledby="dialog-title"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === dialog.current) onClose();
+      }}
+    >
+      <div className="popup-inner">
+        <header>
+          <h2 id="dialog-title">{title}</h2>
+          <button className="icon-button" aria-label={L("Закрыть", "Close")} onClick={onClose}>
+            <X />
+          </button>
+        </header>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function Panel({
+  title,
+  action,
+  children,
+  className = "",
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={"panel " + className}>
+      <header className="panel-head">
+        <h2>{title}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+export function Go({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button className="go" onClick={onClick}>
+      {label} <ArrowRight size={15} />
+    </button>
+  );
+}
+export function Avatar({ name, index }: { name: string; index: number }) {
+  const letters = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => Array.from(s)[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <span className={"avatar hue-" + (index % 7)} aria-hidden>
+      {letters}
+    </span>
+  );
+}
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="empty">{children}</p>;
+}
+export function Pager({
+  offset,
+  limit,
+  total,
+  onChange,
+}: {
+  offset: number;
+  limit: number;
+  total: number;
+  onChange: (n: number) => void;
+}) {
+  const { L, num } = useFormat();
+  if (total <= limit) return null;
+  return (
+    <div className="pager">
+      <button className="btn" disabled={!offset} onClick={() => onChange(offset - limit)}>
+        {L("Назад", "Previous")}
+      </button>
+      <span>
+        {num(offset + 1)}–{num(Math.min(offset + limit, total))} {L("из", "of")} {num(total)}
+      </span>
+      <button className="btn" disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}>
+        {L("Дальше", "Next")}
+      </button>
+    </div>
+  );
+}

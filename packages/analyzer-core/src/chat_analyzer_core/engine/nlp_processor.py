@@ -43,7 +43,7 @@ class NlpBatchResult:
 
 def _clean_text(text: str) -> str:
     text = _URL_RE.sub(" ", str(text))
-    return _EMAIL_RE.sub(" ", text)
+    return _EMAIL_RE.sub(" ", text) if "@" in text else text
 
 
 def _load_model(model_name: str):
@@ -65,8 +65,9 @@ def get_nlp_models() -> tuple:
     ru = _load_model("ru_core_news_sm")
     en = _load_model("en_core_web_sm")
 
-    if ru is None and en is None:
+    if ru is None:
         ru = spacy.blank("ru")
+    if en is None:
         en = spacy.blank("en")
     return (ru, en)
 

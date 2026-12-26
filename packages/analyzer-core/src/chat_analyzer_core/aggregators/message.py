@@ -14,15 +14,20 @@ class MessageAggregator(BaseAggregator):
         self.question_counts = Counter()
         self.total_counts = Counter()
         self.short_long_hourly = Counter()
+        self.media_counts = Counter()
 
     def update(self, chunk: pd.DataFrame) -> None:
         if chunk.empty:
             return
-        for _, row in chunk[["from", "text_length", "text", "hour"]].iterrows():
-            sender = str(row["from"])
-            text_len = int(row["text_length"])
-            text = str(row["text"])
-            hour = int(row["hour"])
+        if "media_type" in chunk:
+            self.media_counts.update(chunk["media_type"].dropna())
+        # Keep media-only messages in activity totals without biasing text stats.
+        if "is_deleted" in chunk:
+            chunk = chunk.loc[~chunk["is_deleted"]]
+        columns = ["from", "text_length", "text", "hour"]
+        for sender, text_len, text, hour in chunk[columns].itertuples(index=False, name=None):
+            if text_len == 0:
+                continue
 
             self.length_hist[sender][text_len] += 1
             self.total_counts[sender] += 1
@@ -58,4 +63,9 @@ class MessageAggregator(BaseAggregator):
         sl_rows = [(h, u, t, c) for (h, u, t), c in self.short_long_hourly.items()]
         sl_df = pd.DataFrame(sl_rows, columns=["hour", "from", "message_type", "count"]) if sl_rows else pd.DataFrame()
 
-        return {"lengths": lengths_df, "question_ratio": ratios_df, "short_long_hourly": sl_df}
+        return {
+            "lengths": lengths_df,
+            "question_ratio": ratios_df,
+            "short_long_hourly": sl_df,
+            "media": pd.DataFrame(self.media_counts.most_common(), columns=["media_type", "count"]),
+        }

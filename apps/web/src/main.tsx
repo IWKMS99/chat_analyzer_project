@@ -4,10 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./App";
 import "./styles.css";
+import "./workspace.css";
 
-const runtimeApiBaseUrl = (globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string }).__CHAT_ANALYZER_API_BASE_URL__;
+const runtimeApiBaseUrl = (globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string })
+  .__CHAT_ANALYZER_API_BASE_URL__;
 if (!runtimeApiBaseUrl || runtimeApiBaseUrl === "__CHAT_ANALYZER_API_BASE_URL__") {
-  (globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string }).__CHAT_ANALYZER_API_BASE_URL__ = import.meta.env.VITE_API_BASE_URL;
+  (globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string }).__CHAT_ANALYZER_API_BASE_URL__ =
+    import.meta.env.VITE_API_BASE_URL;
 }
 
 const queryClient = new QueryClient();
@@ -17,5 +20,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <App />
     </QueryClientProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

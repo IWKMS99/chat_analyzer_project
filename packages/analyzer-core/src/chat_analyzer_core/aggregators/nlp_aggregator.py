@@ -27,6 +27,9 @@ class NlpAggregator(BaseAggregator):
         c = chunk
         if not self.include_forwarded and "is_forwarded" in c.columns:
             c = c.loc[~c["is_forwarded"]]
+        if "is_deleted" in c:
+            c = c.loc[~c["is_deleted"]]
+        c = c.loc[c["text"].ne("")]
         if c.empty:
             return
 
@@ -34,12 +37,11 @@ class NlpAggregator(BaseAggregator):
         batch = process_texts_spacy(texts=texts, n_process=self.max_workers)
         update_emoji_counter(self.emoji_counts, texts)
 
-        for idx, tokens in enumerate(batch.tokens_per_text):
-            sender = str(c.iloc[idx]["from"])
-            date_only = str(c.iloc[idx]["date_only"])
+        rows = zip(c["from"], c["date_only"], batch.tokens_per_text, batch.sentiment_scores, strict=True)
+        for sender, day, tokens, score in rows:
+            date_only = str(day)
             self.word_counts.update(tokens)
             self.user_word_counts[sender].update(tokens)
-            score = float(batch.sentiment_scores[idx])
             self.sentiment_user_sum[sender] += score
             self.sentiment_user_count[sender] += 1
             self.sentiment_day_sum[date_only] += score

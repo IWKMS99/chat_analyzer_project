@@ -106,7 +106,7 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
 
     emit_progress("parsing", 5, None)
 
-    for chunk in iter_chat_chunks(file_path, chunk_size=50_000):
+    for chunk in iter_chat_chunks(file_path, chunk_size=50_000, timezone_name=resolved_tz):
         got_any = True
         chunk = localize_chunk(chunk, resolved_tz)
         emit_progress("analyzing", analyzing_progress, None)
@@ -133,7 +133,7 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
                 nlp.update(chunk)
             except (RuntimeError, ValueError, TypeError, OSError) as exc:  # pragma: no cover - runtime guard
                 nlp_enabled = False
-                module_warnings["nlp"].append(f"NLP degraded: {type(exc).__name__}: {exc}")
+                module_warnings["nlp"].append(f"NLP unavailable ({type(exc).__name__})")
         bump_analyzing(6)
 
     if not got_any:
@@ -196,6 +196,7 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
         },
         "message": {
             "data": {
+                "media": dataframe_to_records(message_payload["media"]),
                 "lengths": dataframe_to_records(message_payload.get("lengths", pd.DataFrame())),
                 "question_ratio": dataframe_to_records(message_payload.get("question_ratio", pd.DataFrame())),
                 "short_long_hourly": dataframe_to_records(message_payload.get("short_long_hourly", pd.DataFrame())),
@@ -225,6 +226,7 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
         },
         "social": {
             "data": {
+                "reactions": dataframe_to_records(social_payload["reactions"]),
                 "reactions_received": dataframe_to_records(social_payload.get("reactions_received", pd.DataFrame())),
                 "reply_edges": dataframe_to_records(social_payload.get("reply_edges", pd.DataFrame())),
                 "edited": dataframe_to_records(social_payload.get("edited", pd.DataFrame())),
@@ -234,8 +236,6 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
     }
 
     all_warnings: list[str] = []
-    if tz_warning:
-        all_warnings.append(tz_warning)
     for module_name, warns in module_warnings.items():
         for warning in warns:
             if module_name == "summary":

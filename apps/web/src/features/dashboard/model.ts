@@ -1,46 +1,17 @@
-import type { DashboardWidget, DatasetMeta } from "@chat-analyzer/api-contracts";
+import type { DashboardWidget } from "@chat-analyzer/api-contracts";
 
-export interface SummaryKpi {
-  key: string;
-  value: string;
-}
+export type Row = Record<string, unknown>;
 
-export interface ModuleKpi {
+export interface Dataset {
   id: string;
-  tabId: string;
-  title: string;
-  value: string;
-  format?: string;
-  severity?: "info" | "warning" | "error";
-  priority: number;
-}
-
-export interface PreviewKpi {
-  key: string;
-  label: string;
-  value: string;
-}
-
-export interface DatasetCardModel {
-  id: string;
-  title: string;
-  moduleLabel: string;
-  tabId: string;
-  tabTitle: string;
-  rowCount: number;
-  semanticKind: string;
-  priority: number;
-  hasChart: boolean;
-  previewKpis: PreviewKpi[];
-  rows: Array<Record<string, unknown>>;
+  group: string;
   columns: string[];
-  meta: DatasetMeta | null;
-  chartWidget?: DashboardWidget;
+  rows: Row[];
+  chart?: DashboardWidget;
 }
 
-export interface ChartModel {
-  data: Array<Record<string, string | number | null>>;
-  xKey: string;
-  seriesKeys: string[];
-  kind: "line" | "bar";
+export interface ChartPoint {
+  label: string;
+  position: number;
+  value: number;
 }

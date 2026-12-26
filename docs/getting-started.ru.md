@@ -1,46 +1,78 @@
-# Быстрый старт (Русский)
+# Быстрый старт
 
-## Вариант A: запуск на готовых образах (рекомендуется)
+**Уже есть готовый HTML-файл Chat Analyzer?** Откройте его в браузере. На экране появится вымышленный чат с пометкой «Демо». Нажмите **Открыть чат** и выберите `result.json` из Telegram Desktop. Инструкцию по экспорту и разбор показателей вы найдёте в [руководстве пользователя](user-guide.ru.md).
 
-```bash
-docker compose -f docker-compose.prod.yml up -d
+Команды ниже выполняйте из корня репозитория. Для сборки интерфейса подойдут Node.js 22.12 или новее и pnpm 10.30.3.
+
+## Один HTML-файл для работы без интернета
+
+```sh
+pnpm install --frozen-lockfile
+pnpm web:offline
 ```
 
-Открыть:
+Откройте `apps/web/dist-offline/index.html`. Его можно переименовать или скопировать на другой компьютер. Для первого скачивания зависимостей нужен интернет. Готовый файл работает без сети, Python и Docker. В нём доступны только локальные отчёты.
 
-- Web UI: `http://localhost:8080`
-- API docs: `http://localhost:8080/docs`
+## Запуск для разработки
 
-## Вариант B: локальная сборка в контейнерах (без hot reload)
-
-```bash
-docker compose up --build
+```sh
+pnpm install --frozen-lockfile
+pnpm web:dev
 ```
 
-Этот режим собирает образы локально из исходников, но не даёт hot reload.
+Откройте адрес, который выведет Vite, обычно [localhost:5173](http://localhost:5173). Уже можно открыть свой чат, искать сообщения и скачивать отчёты.
 
-## Вариант C: нативный режим разработки (с hot reload)
+### Как подключить серверные отчёты
 
-```bash
-uv sync
-corepack pnpm install
-scripts/dev/run_api.sh
+Оставьте Vite запущенным. Во втором терминале из корня проекта настройте пути для Python и локальной базы. Для API нужны uv и Python 3.11. Команды ниже задают пути в текущем терминале, даже если в `.env` указаны каталоги Docker.
+
+**Windows, PowerShell**
+
+```powershell
+$env:PYTHONPATH = "apps/api/src;packages/analyzer-core/src"
+$env:SQLITE_PATH = "backend_data/analyses.db"
+$env:STORAGE_BASE_DIR = "backend_data"
 ```
 
-Во втором терминале запустите фронтенд:
+**Linux и macOS**
 
-```bash
-scripts/dev/run_web.sh
+```sh
+export PYTHONPATH="apps/api/src:packages/analyzer-core/src"
+export SQLITE_PATH="backend_data/analyses.db"
+export STORAGE_BASE_DIR="backend_data"
 ```
 
-## Первый анализ за 3 шага
+В этом же терминале установите зависимости, подготовьте базу и запустите API.
 
-1. Экспортируйте чат Telegram в JSON (см. [user-guide.ru.md](user-guide.ru.md)).
-2. Загрузите файл в Web UI.
-3. Дождитесь статуса `done` и откройте дашборд.
+```sh
+uv sync --frozen --python 3.11
+uv run alembic -c apps/api/alembic.ini upgrade head
+uv run uvicorn chat_analyzer_api.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-## Что читать дальше
+Проверьте [состояние API](http://127.0.0.1:8000/api/healthz) и откройте **Серверные отчёты** в Chat Analyzer. Без языковых моделей spaCy сервер считает разные формы слова отдельно.
 
-- Полный пользовательский сценарий: [user-guide.ru.md](user-guide.ru.md)
-- Тюнинг окружения: [configuration.ru.md](configuration.ru.md)
-- Операционные детали: [operations.en.md](operations.en.md)
+## Свой сервер в Docker Compose
+
+Отчёты на сервере общие. Любой, у кого есть доступ к API, может открыть или удалить их. Ограничьте доступ к порту 8080, прежде чем загружать личные переписки.
+
+В корне проекта файлы Compose могут быть символическими ссылками. На Windows Git иногда сохраняет вместо них текст с путём. Команды ниже используют файлы из `infra` напрямую.
+
+### Сборка из текущей версии кода
+
+```sh
+docker compose --project-directory . -f infra/docker-compose.yml up --build -d
+```
+
+### Готовые образы из GitHub Container Registry
+
+```sh
+docker compose --project-directory . -f infra/docker-compose.prod.yml pull
+docker compose --project-directory . -f infra/docker-compose.prod.yml up -d
+```
+
+Готовые образы выходят при публикации релиза на GitHub. Тег `latest` может ещё не включать изменения из вашей ветки.
+
+Откройте [Chat Analyzer](http://localhost:8080) или [документацию API](http://localhost:8080/docs). Для остановки контейнеров замените `up --build -d` или `up -d` на `down` в команде запуска. Данные на томе сохранятся.
+
+[Руководство пользователя](user-guide.ru.md) · [Настройки и лимиты](configuration.ru.md) · [Обслуживание сервера](operations.en.md)

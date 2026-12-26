@@ -11,3 +11,8 @@ output
 codebase.txt
 assets
 *.log
+
+.taste-skill
+apps/web/dist-offline
+**/node_modules
+**/*.tsbuildinfo
