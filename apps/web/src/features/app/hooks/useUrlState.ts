@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import type { Locale } from "../../i18n/model";
-export const offline = import.meta.env.MODE === "offline";
+export const desktop = import.meta.env.MODE === "desktop";
+export const offline = desktop || import.meta.env.MODE === "offline";
 export const pages = ["overview", "activity", "people", "language", "messages", "compare", "server"] as const;
 export type Page = (typeof pages)[number];
 

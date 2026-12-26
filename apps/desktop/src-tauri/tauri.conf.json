@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Chat Analyzer",
+  "identifier": "app.iwkms99.chatanalyzer",
+  "version": "0.2.0",
+  "build": {
+    "frontendDist": "../../web/dist-desktop",
+    "beforeBuildCommand": "pnpm --filter @chat-analyzer/web build:desktop"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main",
+      "title": "Chat Analyzer",
+      "width": 1360,
+      "height": 900,
+      "minWidth": 600,
+      "minHeight": 540,
+      "dragDropEnabled": false
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost 'self'; form-action 'none'; object-src 'none'; base-uri 'none'",
+      "capabilities": [{"identifier":"main-ui","windows":["main"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"],
+    "resources": {"../runtime/chat-library/": "engine/"},
+    "category": "Productivity",
+    "shortDescription": "Explore Telegram archives offline",
+    "windows": { "nsis": { "installMode": "currentUser","languages": ["English","Russian"],"displayLanguageSelector": true } },
+    "macOS": { "minimumSystemVersion": "14.0" }
+  }
+}

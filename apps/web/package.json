@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:smoke": "vitest run",
+    "build:desktop": "tsc -b && vite build --mode desktop",
     "build:offline": "tsc -b && vite build --mode offline"
   },
   "dependencies": {
