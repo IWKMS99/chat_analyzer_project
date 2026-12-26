@@ -6,7 +6,7 @@ import { demoFile } from "../../../fixtures/demo";
 type Payload<T> = T extends unknown ? Omit<T, "seq"> : never;
 type Input = Payload<Request>;
 type Search = Extract<Response, { type: "search" }>;
-export type Selection = { info: Info; demo: boolean; library?: boolean; key: number };
+export type Selection = { info: Info; demo: boolean; library?: boolean; batch: number; key: number };
 export type Issue = Extract<Response, { type: "error" }>["code"];
 
 export function useArchive(deferDemo: boolean) {
@@ -63,11 +63,12 @@ export function useArchive(deferDemo: boolean) {
           info: response.info,
           demo: isDemo,
           library: index === undefined ? library : selection?.library,
+          batch: index === undefined ? ticket : (selection?.batch ?? ticket),
           key: ticket,
         });
       });
     },
-    [send, selection?.demo, selection?.library],
+    [send, selection?.demo, selection?.library, selection?.batch],
   );
 
   useEffect(() => {

@@ -1,10 +1,26 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { ChevronRight, ChevronLeft, Download, ImagePlus, Bookmark, X, Check, ArrowRight } from "lucide-react";
-import { useFormat, Panel } from "../local/ui";
-import { useStudio, useStudy, Loading, Attach, smallText, mediaFile, clock } from "./session";
+import {
+  ChevronRight,
+  ChevronLeft,
+  Download,
+  ImagePlus,
+  Bookmark,
+  X,
+  Check,
+  ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  FileText,
+  BookOpen,
+  Images,
+} from "lucide-react";
+import { useFormat, Panel, Dialog } from "../local/ui";
+import { useStudio, useStudy, Loading, Attach, smallText, mediaFile, clock, attachmentId } from "./session";
 import { canvasBlob, imagePdf, download, font, lineWrap, fitted } from "./paper";
 import type { Moment } from "./shared";
 import type { SectionKey } from "./memories";
+import { type Edition, readingCopy, uniquePhotos } from "./reading";
+import { request, type Media } from "../library/bridge";
 
 type Format = ReturnType<typeof useFormat>;
 type PaperItem = { text: string; y: number; size: number; weight: number; color: string };
@@ -16,6 +32,7 @@ export type BookDraft = {
   omit: string[];
   titles: Record<string, string>;
   color?: string;
+  order?: SectionKey[];
 };
 const W = 1240,
   H = 1754,
@@ -44,6 +61,7 @@ function compose(
   period: string,
   records: { label: string; lines: Moment[] }[],
   photos: File[],
+  albumLabel: string,
 ) {
   const temp = document.createElement("canvas").getContext("2d")!;
   const sheets: Sheet[] = [];
@@ -55,8 +73,8 @@ function compose(
   add(period, 170, 36, 520, "#ffffff");
   fit.lines.forEach((text, i) => add(text, 420 + i * fit.size * 1.17, fit.size, 700, "#ffffff"));
   if (dedication) {
-    const d = fitted(temp, dedication, 46, 28, width, 400, 450);
-    d.lines.forEach((text, i) => add(text, 1180 + i * d.size * 1.17, d.size, 450, "#ffffff"));
+    const d = fitted(temp, dedication.trim().replace(/\s+/g, " "), 46, 26, width, 302, 450);
+    d.lines.forEach((text, i) => add(text, 1127 + i * d.size * 1.17, d.size, 450, "#ffffff"));
   }
   sheets.push({ cover: true, content: items, label: title });
   for (const section of records) {
@@ -70,9 +88,11 @@ function compose(
     }
     next();
     for (const line of section.lines) {
-      temp.font = font(41, 440);
+      const bodySize = section.lines.length <= 4 ? 47 : 43;
+      const step = Math.round(bodySize * 1.4);
+      temp.font = font(bodySize, 440);
       const lines = lineWrap(temp, smallText(line, kinds), width);
-      if (y + Math.min(5, lines.length) * 57 + 72 > 1545) next();
+      if (y + Math.min(5, lines.length) * step + 72 > 1545) next();
       const tag = line.name + "   ·   " + date(line.time, true) + "   " + clock(line.time);
       add(tag, y, 29, 600, accent);
       y += 69;
@@ -82,15 +102,15 @@ function compose(
           add(line.name + "   ·   " + L("продолжение", "continued"), y, 29, 600, accent);
           y += 69;
         }
-        add(t, y, 41, 440, ink);
-        y += 57;
+        add(t, y, bodySize, 440, ink);
+        y += step;
       }
-      y += 56;
+      y += 68;
     }
   }
   for (const photo of photos) {
     items = [];
-    const label = chapters(fmt).album;
+    const label = albumLabel;
     add(label, 187, 62, 650, ink);
     sheets.push({ content: items, label, photo });
   }
@@ -175,6 +195,11 @@ export function Book() {
   const title = draft.title ?? room,
     note = draft.note || "",
     accent = draft.color || blue;
+  const [popup, show] = useState(false),
+    [linking, hold] = useState(false),
+    [photoIssue, warn] = useState("");
+  const job = useRef<AbortController>();
+  useEffect(() => () => job.current?.abort(), []);
   const change = (patch: Partial<BookDraft>) => {
     update({ ...draft, ...patch });
     pick(0);
@@ -199,9 +224,21 @@ export function Book() {
       }
     return bins;
   }, [data, cal]);
-  const sheets = useMemo(() => {
-    if (!data || !ready) return [];
-    const sections = data.sections.filter((s) => !draft.skip.includes(s.key));
+  const ordered = useMemo(() => {
+    const order = draft.order || [];
+    const index = (key: SectionKey) => (order.includes(key) ? order.indexOf(key) : order.length);
+    return [...(data?.sections || [])].sort((a, b) => index(a.key) - index(b.key));
+  }, [data, draft.order]);
+  const swap = (i: number, j: number) => {
+    const order = ordered.map((s) => s.key);
+    [order[i], order[j]] = [order[j], order[i]];
+    change({ order });
+  };
+  const libraryPhotos = ordered.flatMap((chapter) =>
+    chapter.lines.filter((m) => m.kind === "photo" && attachmentId(m)),
+  );
+  const edition = useMemo<Edition>(() => {
+    const sections = ordered.filter((s) => !draft.skip.includes(s.key));
     const filtered = sections
       .map((s) => ({
         label: draft.titles[s.key] || labels[s.key],
@@ -211,16 +248,32 @@ export function Book() {
     const embedded = filtered
       .flatMap((s) => s.lines.map((m) => (m.kind === "photo" ? mediaFile(attachments, m) : undefined)))
       .filter((f): f is File => !!f);
-    return compose(
-      fmt,
-      title.trim() || L("Наша история", "Our story"),
+    return {
+      title: title.trim() || L("Наша история", "Our story"),
       note,
       accent,
-      range(selection.info.from, selection.info.to),
-      filtered.filter((s) => s.lines.some((m) => m.text || m.kind !== "photo")),
-      Array.from(new Set([...embedded, ...album])).slice(0, 24),
-    );
-  }, [data, ready, locale, draft, attachments, album]);
+      period: range(selection.info.from, selection.info.to),
+      sections: filtered.filter((s) => s.lines.some((m) => m.text || m.kind !== "photo")),
+      photos: uniquePhotos([...embedded, ...album]).slice(0, 24),
+      albumLabel: draft.titles.album || labels.album,
+    };
+  }, [ordered, locale, draft, attachments, album, selection]);
+  const sheets = useMemo(
+    () =>
+      !ready || !data
+        ? []
+        : compose(
+            fmt,
+            edition.title,
+            edition.note,
+            edition.accent,
+            edition.period,
+            edition.sections,
+            edition.photos,
+            edition.albumLabel,
+          ),
+    [edition, ready, data],
+  );
   const pos = Math.min(at, Math.max(0, sheets.length - 1));
   useEffect(() => {
     if (!sheets.length) return;
@@ -242,22 +295,80 @@ export function Book() {
       active = false;
     };
   }, [pos, sheets, figures]);
-  async function pdf() {
+  const cancel = () => {
+    job.current?.abort();
+    show(false);
+  };
+  function addPhotos(incoming: File[]) {
+    const valid = incoming.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type));
+    const unique = uniquePhotos([...album, ...valid]);
+    setAlbum(unique.slice(0, 18));
+    warn(
+      unique.length > 18
+        ? L("В книгу поместятся первые 18 добавленных фото.", "Only the first 18 added photos fit.")
+        : valid.length < incoming.length
+          ? L("Подойдут JPEG, PNG и WebP.", "Choose JPEG, PNG or WebP.")
+          : "",
+    );
+    if (unique.length > album.length) pick(Number.MAX_SAFE_INTEGER);
+  }
+  async function importPhotos() {
+    hold(true);
+    warn("");
+    const linked: File[] = [];
+    try {
+      for (const row of libraryPhotos) {
+        const media = await request<Media>({ op: "media", uid: attachmentId(row) });
+        const src = atob(media.url.split(",")[1]);
+        const body = Uint8Array.from(src, (c) => c.charCodeAt(0));
+        linked.push(
+          new File(
+            [body],
+            L("Фото ", "Photo ") + fmt.date(row.time, true) + " (" + attachmentId(row) + ").jpg",
+            { type: "image/jpeg", lastModified: row.time },
+          ),
+        );
+      }
+      addPhotos(linked);
+    } catch {
+      warn(
+        L(
+          "Проверьте, что фото остались в исходной папке.",
+          "Make sure the photos are still in the export folder.",
+        ),
+      );
+    } finally {
+      hold(false);
+    }
+  }
+  async function save(format: "pdf" | "html") {
+    const control = new AbortController();
+    job.current = control;
+    const { signal } = control;
     set(0);
     fail(false);
     try {
-      const el = document.createElement("canvas"),
-        pages: Blob[] = [];
-      for (const [i, page] of sheets.entries()) {
-        await paint(el, page, i, sheets.length, accent, figures, fmt);
-        pages.push(await canvasBlob(el, "image/jpeg", 0.96));
-        set(i + 1);
+      if (format === "pdf") {
+        const el = document.createElement("canvas"),
+          pages: Blob[] = [];
+        for (const [i, page] of sheets.entries()) {
+          signal.throwIfAborted();
+          await paint(el, page, i, sheets.length, accent, figures, fmt);
+          pages.push(await canvasBlob(el, "image/jpeg", 0.96));
+          if (!signal.aborted) set(i + 1);
+        }
+        if (!signal.aborted) download(imagePdf(pages, W, H), "chat-book.pdf");
+      } else {
+        const html = await readingCopy(edition, fmt, signal, set);
+        if (!signal.aborted) download(html, "chat-book.html");
       }
-      download(imagePdf(pages, W, H), "chat-book.pdf");
     } catch {
-      fail(true);
+      if (!signal.aborted) fail(true);
     } finally {
-      set(undefined);
+      if (job.current === control) {
+        set(undefined);
+        show(false);
+      }
     }
   }
   if (!data || !sheets.length) return <Loading />;
@@ -329,7 +440,7 @@ export function Book() {
           ))}
         </div>
         <h3>{L("Главы", "Chapters")}</h3>
-        {data.sections.map((s) => {
+        {ordered.map((s, i) => {
           if (s.key === "album" && !s.lines.some((m) => mediaFile(attachments, m))) return null;
           return (
             <div className="toc" key={s.key}>
@@ -351,6 +462,22 @@ export function Book() {
                   maxLength={72}
                   onChange={(e) => change({ titles: { ...draft.titles, [s.key]: e.target.value } })}
                 />
+                {s.key !== "album" && (
+                  <div className="chapter-moves">
+                    <button className="go" disabled={!i} onClick={() => swap(i, i - 1)}>
+                      <ArrowUp size={14} />
+                      {L("Выше", "Move up")}
+                    </button>
+                    <button
+                      className="go"
+                      disabled={i >= ordered.length - 1 || ordered[i + 1]?.key === "album"}
+                      onClick={() => swap(i, i + 1)}
+                    >
+                      <ArrowDown size={14} />
+                      {L("Ниже", "Move down")}
+                    </button>
+                  </div>
+                )}
                 {s.lines.map((m) => (
                   <label key={m.id}>
                     <input
@@ -380,31 +507,38 @@ export function Book() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              onChange={(e) =>
-                setAlbum(
-                  [
-                    ...album,
-                    ...Array.from(e.target.files || []).filter((f) =>
-                      /^image\/(jpeg|png|webp)$/.test(f.type),
-                    ),
-                  ].slice(0, 18),
-                )
-              }
+              onChange={(e) => {
+                addPhotos(Array.from(e.target.files || []));
+                e.target.value = "";
+              }}
             />
           </label>
           <Attach compact />
+          {selection.library && libraryPhotos.length > 0 && (
+            <button className="btn" disabled={linking} onClick={importPhotos}>
+              <Images />
+              {L("Из библиотеки", "From library")}
+            </button>
+          )}
         </div>
+        {photoIssue && (
+          <p role="status" className="note">
+            {photoIssue}
+          </p>
+        )}
         {album.map((file, i) => (
-          <button key={i} className="remove-photo" onClick={() => setAlbum(album.filter((_, k) => k !== i))}>
+          <button
+            key={i}
+            aria-label={L("Убрать фото ", "Remove photo ") + file.name}
+            className="remove-photo"
+            onClick={() => setAlbum(album.filter((_, k) => k !== i))}
+          >
             <span>{file.name}</span>
             <X size={14} />
           </button>
         ))}
         <p className="note">
-          {L(
-            "PDF содержит имена и цитаты. Сверьте страницы перед отправкой. Черновик доступен, пока открыт этот чат.",
-            "The PDF contains names and quotes. Review the pages before sharing. This draft lives only in the current chat.",
-          )}
+          {L("Черновик хранится, пока открыт этот архив.", "This draft is kept until you close the archive.")}
         </p>
         {error && (
           <p className="error-text" role="alert">
@@ -414,10 +548,45 @@ export function Book() {
             )}
           </p>
         )}
-        <button className="btn primary" disabled={progress !== undefined} onClick={pdf}>
+        <button
+          className="btn primary"
+          disabled={linking || progress !== undefined}
+          onClick={() => show(true)}
+        >
           <Download />
-          {progress !== undefined ? progress + " / " + sheets.length : L("Скачать PDF", "Save PDF")}
+          {L("Скачать книгу", "Download book")}
         </button>
+        {popup && (
+          <Dialog title={L("Скачать книгу", "Download book")} onClose={cancel}>
+            <p>
+              {L(
+                "В книге могут быть имена, цитаты и фотографии. Проверьте выбранные страницы перед отправкой.",
+                "The book may contain names, quotes and photos. Check the pages before sharing.",
+              )}
+            </p>
+            {progress === undefined ? (
+              <div className="export-options">
+                <button onClick={() => save("pdf")}>
+                  <FileText />
+                  {L("Скачать PDF", "Save PDF")}
+                  <small>{L("Для печати", "Print")}</small>
+                </button>
+                <button onClick={() => save("html")}>
+                  <BookOpen />
+                  {L("Читать в браузере", "Read in browser")}
+                  <small>HTML</small>
+                </button>
+              </div>
+            ) : (
+              <>
+                <progress className="full-progress" value={progress} max={sheets.length} />
+                <button className="btn" onClick={cancel}>
+                  {L("Отменить", "Cancel")}
+                </button>
+              </>
+            )}
+          </Dialog>
+        )}
       </Panel>
     </div>
   );

@@ -247,10 +247,7 @@
   .phrase-detail h2 {
     font-size: 21px;
   }
-  .phrase-list {
-    max-height: 245px;
-    overflow: auto;
-  }
+
   .adoption button {
     font-size: 13px;
     gap: 8px;

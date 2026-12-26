@@ -53,3 +53,5 @@ subprocess.run(
     check=True,
     cwd=ROOT,
 )
+
+subprocess.run([sys.executable, str(ROOT / "notices.py")], check=True, cwd=ROOT)

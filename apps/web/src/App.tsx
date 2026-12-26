@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   FileUp,
   Menu,
@@ -26,7 +26,7 @@ import { Dialog } from "./features/local/ui";
 const ServerWorkspace = offline
   ? null
   : lazy(() => import("./features/analyses/ServerWorkspace").then((m) => ({ default: m.ServerWorkspace })));
-import { StudioProvider } from "./features/studio/session";
+import { StudioProvider, type StoredDraft } from "./features/studio/session";
 import { StudioPage } from "./features/studio/StudioPage";
 import { groupFor, icons, useSections, type Group } from "./features/studio/navigation";
 import { useLibraryGuard } from "./features/library/useLibraryGuard";
@@ -41,6 +41,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
   const library = page === "library";
   const archive = useArchive(server || library);
   const { selection, load, loading, error, fatal } = archive;
+  const drafts = useMemo(() => new Map<number, StoredDraft>(), [selection?.batch]);
   const info = selection?.info;
   const chat = info?.chats[info.index];
   const { labels: titles } = useSections();
@@ -321,7 +322,13 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                 </div>
               ) : (
                 selection && (
-                  <StudioProvider archive={archive} selection={selection} go={go} key={selection.key}>
+                  <StudioProvider
+                    drafts={drafts}
+                    archive={archive}
+                    selection={selection}
+                    go={go}
+                    key={selection.key}
+                  >
                     {common ? (
                       <Dashboard
                         archive={archive}
@@ -353,6 +360,14 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           onClose={close}
           open={open}
           selection={selection}
+          library={
+            desktop
+              ? () => {
+                  close();
+                  go("library");
+                }
+              : undefined
+          }
           picker={dialog === "chats"}
           loading={loading}
         />

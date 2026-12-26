@@ -26,6 +26,8 @@ class Service:
         lib = self.library
         return {
             "exists": lib.path.is_file(),
+            "number": lib.number,
+            "libraries": lib.available(),
             "unlocked": lib.conn is not None,
             "chats": lib.chats() if lib.conn is not None else [],
             "models": self.models.status(),
@@ -39,6 +41,8 @@ class Service:
         if op == "lock":
             models.clear()
             lib.lock()
+        elif op == "select":
+            lib.select(data.get("number"))
         elif op == "unlock":
             lib.unlock(data.pop("password", ""), data.get("create") is True)
         elif op == "import":

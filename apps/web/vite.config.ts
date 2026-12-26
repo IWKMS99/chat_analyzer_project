@@ -32,7 +32,10 @@ export default defineConfig(({ mode }) => {
       offline && viteSingleFile(),
     ],
     publicDir: offline || desktop ? false : "public",
-    build: { outDir: offline ? "dist-offline" : desktop ? "dist-desktop" : "dist" },
+    build: {
+      license: { fileName: "NOTICES.md" },
+      outDir: offline ? "dist-offline" : desktop ? "dist-desktop" : "dist",
+    },
     server: { port: 5173, proxy },
     preview: { proxy },
   };

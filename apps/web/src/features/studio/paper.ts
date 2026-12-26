@@ -9,10 +9,17 @@ export function download(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 
-export function canvasBlob(canvas: HTMLCanvasElement, mime = "image/png", quality = 0.94) {
-  return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((data) => (data ? resolve(data) : reject(new Error("canvas"))), mime, quality),
-  );
+export async function canvasBlob(canvas: HTMLCanvasElement, mime = "image/png", quality = 0.94) {
+  // Repeated canvas.toBlob jobs can spend several seconds per page waiting for
+  // Chromium's idle encoder. Yield for progress and cancellation between fixed-size
+  // pages, then take a single snapshot before the canvas is reused.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const snapshot = canvas.toDataURL(mime, quality);
+  if (!snapshot.startsWith("data:" + mime + ";base64,")) throw Error("canvas");
+  const raw = atob(snapshot.slice(snapshot.indexOf(",") + 1));
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
 }
 
 export function imagePdf(images: Blob[], width: number, height: number) {

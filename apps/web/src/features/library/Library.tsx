@@ -56,6 +56,10 @@ function feedback(code: string, L: Lang) {
     ),
     empty: L("Здесь нет сообщений. Проверьте файл или период.", "No messages. Check the file or period."),
     one_chat: L("Для обновления выберите экспорт одного чата.", "Choose a single chat to update it."),
+    wrong_account: L(
+      "Этот чат сохранён для другого аккаунта. Создайте отдельную библиотеку для этой выгрузки.",
+      "This chat belongs to another account. Use a separate library for this export.",
+    ),
     wrong_chat: L(
       "Идентификатор указывает на другой чат. Откройте его как новый архив.",
       "Different chat ID. Import as a new archive.",
@@ -65,6 +69,10 @@ function feedback(code: string, L: Lang) {
       "Choose fewer dates or chats for the interactive view. Full statistics stay here.",
     ),
     model: L("Сначала загрузите модель в разделе «Модели».", "Please install the model in Models first."),
+    model_load: L(
+      "Не удалось открыть модель. Проверьте, что файлы доступны, и перезапустите приложение.",
+      "The model could not be opened. Check the files and restart the app.",
+    ),
     model_file: L("В папке нет всех нужных файлов.", "Some model files are missing from that folder."),
     network: L(
       "Не удалось скачать модель. Проверьте подключение или укажите папку с файлами.",
@@ -312,7 +320,7 @@ export default function Library({ open, lockVault }: Props) {
             className="btn"
             onClick={() => {
               abort.current = true;
-              void interrupt();
+              void interrupt().catch(() => {});
             }}
           >
             {L("Отменить", "Cancel")}
@@ -358,15 +366,35 @@ export default function Library({ open, lockVault }: Props) {
         <p>
           {status.exists
             ? L(
-                "Введите пароль от сохранённых на этом устройстве чатов.",
-                "Enter the password for chats saved on this device.",
+                "Введите пароль. Библиотека блокируется через 15 минут бездействия.",
+                "Enter your password. The library locks after 15 minutes of inactivity.",
               )
             : L(
-                "Импортируйте большие архивы, ищите по смыслу и расшифровывайте голосовые. Сообщения и поисковый индекс сохраняются в зашифрованной базе на этом устройстве.",
+                "Здесь можно хранить большие чаты, искать по смыслу и расшифровывать голосовые. База и поисковый индекс зашифрованы на этом устройстве.",
                 "Store large archives, search by meaning and transcribe voice notes. Messages and search indexes live in an encrypted database on this device.",
               )}
         </p>
+        {status.libraries.length > 0 && (
+          <select
+            className="field"
+            aria-label={L("Выбор библиотеки", "Choose library")}
+            value={status.number}
+            disabled={busy}
+            onChange={(e) => {
+              const number = Number(e.target.value);
+              job(async () => sync(await request<Status>({ op: "select", number })));
+            }}
+          >
+            {status.libraries.map((n) => (
+              <option key={n} value={n}>
+                {L("Библиотека ", "Library ") + n}
+              </option>
+            ))}
+            <option value={Math.max(...status.libraries) + 1}>{L("Новая библиотека", "New library")}</option>
+          </select>
+        )}
         <form
+          key={status.number}
           onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
@@ -379,6 +407,12 @@ export default function Library({ open, lockVault }: Props) {
             job(async () => sync(await request<Status>({ op: "unlock", password, create: !status.exists })));
           }}
         >
+          <input
+            type="hidden"
+            name="username"
+            value={"Chat Analyzer " + status.number}
+            autoComplete="username"
+          />
           <label className="form-label">
             {L("Пароль", "Password")}
             <input
@@ -433,7 +467,10 @@ export default function Library({ open, lockVault }: Props) {
   return (
     <div className="vault">
       <header className="heading">
-        <h1>{L("Библиотека", "Library")}</h1>
+        <h1>
+          {L("Библиотека", "Library")}
+          {status.libraries.length > 1 ? " " + status.number : ""}
+        </h1>
         <div className="actions">
           <button className="btn" onClick={lockVault}>
             <LockKeyhole />

@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node notices.mjs dist",
     "preview": "vite preview",
     "test:smoke": "vitest run",
-    "build:desktop": "tsc -b && vite build --mode desktop",
-    "build:offline": "tsc -b && vite build --mode offline"
+    "build:desktop": "tsc -b && vite build --mode desktop && node notices.mjs dist-desktop",
+    "build:offline": "tsc -b && vite build --mode offline && node notices.mjs dist-offline"
   },
   "dependencies": {
     "@chat-analyzer/api-contracts": "workspace:*",

@@ -132,7 +132,7 @@ async fn library(
             let folder = rfd::AsyncFileDialog::new().pick_folder().await;
             selected_path(&mut request, folder.map(|f| f.path().to_owned()))?;
         }
-        "status" | "active" | "lock" | "unlock" | "remove" | "page" | "overview" | "search" | "index"
+        "status" | "active" | "select" | "lock" | "unlock" | "remove" | "page" | "overview" | "search" | "index"
         | "speech" | "media" | "context" | "install" => (),
         _ => return Err("operation".into()),
     }

@@ -138,3 +138,77 @@ def test_real_models(app, chats):
     assert app.models.search({"query": "Where do we meet tomorrow? Train station"})[0]["kind"] == "voice"
     assert app.library.ingest(chats)["added"] == 0
     assert app.library.find({"query": "coffee"})[0]["transcript"] == note["transcript"]
+
+
+def test_library_boundaries_and_new_account(app, chats):
+    app.library.ingest(chats)
+    assert app.execute({"op": "active"})
+    with pytest.raises(Problem, match="opened"):
+        app.execute(dict(op="select", number=2))
+    app.execute(dict(op="lock"))
+    assert not app.execute({"op": "active"})
+    for number in ("../files", True, -1, 3, None):
+        with pytest.raises(Problem):
+            app.execute(dict(op="select", number=number))
+    fresh = app.execute(dict(op="select", number=2))
+    assert fresh["number"] == 2 and fresh["libraries"] == [1]
+    assert not fresh["exists"]
+    result = app.execute(dict(op="unlock", create=True, password="a different profile"))
+    assert result["libraries"] == [1, 2] and not result["chats"]
+    app.execute(dict(op="lock"))
+    app.execute(dict(op="select", number=1))
+    with pytest.raises(Problem, match="password"):
+        app.execute(dict(op="unlock", password="a different profile"))
+    assert len(app.execute(dict(op="unlock", password=PASSWORD))["chats"]) == 2
+
+
+def test_late_owner_and_transcript_ingest(app, chats):
+    data = json.loads(chats.read_text(encoding="utf-8-sig"))
+    data["personal_information"] = data.pop("personal_information")
+    note = data["chats"]["list"][0]["messages"][2]
+    note["transcription"] = "Наш адрес в Питере"
+    chats.write_text(json.dumps(data), encoding="utf-8")
+    app.library.ingest(chats)
+    saved = app.library.chats()
+    assert all(c["owner"] == "user1" for c in saved)
+    hit = app.library.find(dict(query="адрес в Питере"))[0]
+    assert hit["kind"] == "voice"
+    notes = app.library.page(dict(chat=hit["chat"]))["messages"]
+    assert notes[-1]["transcription"] == note["transcription"]
+    data["personal_information"]["user_id"] = 23
+    chats.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(Problem, match="wrong_account"):
+        app.library.ingest(chats)
+    assert app.library.chats() == saved
+
+
+def test_depend_on_selected_file_not_just_a_path(app, chats):
+    audio = chats.parent / "voice_messages" / "audio.ogg"
+    audio.parent.mkdir()
+    audio.write_bytes(b"demo fixture")
+    app.library.ingest(chats)
+    hit = app.library.find({"kind": "voice"})[0]
+    assert hit["hasFile"]
+    identifier = hit["uid"]
+    linked = app.library.page({"chat": hit["chat"]})["messages"][-1]
+    assert linked["file"] == "library/" + str(identifier)
+    assert str(audio.parent) not in json.dumps(linked)
+    with app.library.db:
+        app.library.db.execute(
+            "UPDATE msgs SET transcript='before replacement',segments='[]' WHERE uid=?", (identifier,)
+        )
+    audio.write_bytes(b"new synthetic audio fixture")
+    with pytest.raises(Problem, match="media"):
+        app.library.media(dict(uid=identifier))
+    app.library.ingest(chats)
+    assert not app.library.find({"query": "replacement"})
+    assert app.library.find({"kind": "voice"})[0]["uid"] == identifier
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows-only model path normalization")
+def test_verbatim_paths():
+    from models import local_model_path
+
+    assert local_model_path(r"\\?\C:\Test\Модели") == r"C:\Test\Модели"
+    assert local_model_path(r"\\?\UNC\host\test") == r"\\host\test"
+    assert local_model_path(r"C:\my models") == r"C:\my models"

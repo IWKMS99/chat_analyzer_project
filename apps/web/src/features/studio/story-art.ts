@@ -1,3 +1,5 @@
+import { graph, type Visual } from "./story-graphs";
+import { album } from "./album";
 import { zipSync } from "fflate";
 import { font, fitted, download, canvasBlob } from "./paper";
 import type { Prize } from "./recognition";
@@ -10,41 +12,56 @@ export type Slide = {
   value: string;
   detail: string;
   label: string;
-  visual: "hours" | "type" | "quote" | "award";
+  visual: Visual;
+  axis?: string[];
+  caption?: string;
+  result?: string;
   series?: number[];
   key?: string;
   anchor?: string;
 };
 export function prizeNames({ L }: Format): Record<Prize, [string, string]> {
   return {
-    owl: [L("Ночная смена", "Night owl"), L("сообщений с 00 до 06", "messages from midnight to 6 am")],
+    owl: [
+      L("Ночная смена", "Night owl"),
+      L("Сообщения с полуночи до шести утра", "Messages from midnight to 6 am"),
+    ],
     fast: [
       L("Молниеносный ответ", "Quick reply"),
-      L("медиана по прямым ответам", "median direct reply time"),
+      L("Медианное время прямого ответа", "Median direct reply time"),
     ],
-    podcast: [L("Свой подкаст", "The podcaster"), L("в голосовых сообщениях", "of recorded voice notes")],
-    novel: [L("Роман в письмах", "The novelist"), L("знаков в среднем", "characters on average")],
-    guest: [L("Редкий гость", "Rare guest"), L("сообщений за период", "messages in the period")],
+    podcast: [L("Свой подкаст", "The podcaster"), L("Общая длительность голосовых", "Time in voice notes")],
+    novel: [
+      L("Роман в письмах", "The novelist"),
+      L("Средняя длина сообщения в знаках", "Average message length in characters"),
+    ],
+    guest: [L("Редкий гость", "Rare guest"), L("Сообщения за период", "Messages in this period")],
     starter: [
       L("Первое слово", "Conversation starter"),
-      L("разговоров после часа тишины", "conversations after an hour away"),
+      L("Начало разговора после часа тишины", "Conversations started after a quiet hour"),
     ],
-    comic: [L("Смешнее всех", "The comedian"), L("смеющихся реакций", "laughing reactions")],
-    photo: [L("Фотограф", "Photographer"), L("фотографий", "photos")],
-    past: [L("Археолог", "The archivist"), L("между сообщением и ответом", "between message and reply")],
+    comic: [L("Смешнее всех", "The comedian"), L("Реакции со смехом", "Laughing reactions")],
+    photo: [L("Фотограф", "Photographer"), L("Отправленные фотографии", "Photos sent")],
+    past: [
+      L("Археолог", "The archivist"),
+      L("Время между сообщением и ответом", "Time between message and reply"),
+    ],
     morning: [
       L("Ранняя пташка", "Early bird"),
-      L("первых сообщений дня с 04 до 10", "first messages of the day from 4 to 10 am"),
+      L("Первые сообщения дня с 4 до 10 утра", "First messages of the day from 4 to 10 am"),
     ],
-    stickers: [L("Говорит стикерами", "Sticker collector"), L("стикеров", "stickers")],
+    stickers: [L("Говорит стикерами", "Sticker collector"), L("Отправленные стикеры", "Stickers sent")],
     attention: [
       L("В центре внимания", "Centre of attention"),
-      L("прямых ответов от других", "replies from others"),
+      L("Прямые ответы от других участников", "Replies from others"),
     ],
-    short: [L("Коротко и ясно", "Short and sweet"), L("знаков в среднем", "characters on average")],
+    short: [
+      L("Коротко и ясно", "Short and sweet"),
+      L("Средняя длина сообщения в знаках", "Average message length in characters"),
+    ],
     return: [
       L("Возвращение", "The comeback"),
-      L("разговоров после суток тишины", "conversations after a day away"),
+      L("Начало разговора после суток тишины", "Conversations started after a quiet day"),
     ],
   };
 }
@@ -55,16 +72,24 @@ export function formatAward(key: Prize, n: number, f: Format) {
 }
 
 export function storyPages(r: Data<"recognition">, f: Format, personal: boolean): Slide[] {
-  const { L, num, date, duration } = f;
+  const { L, num, date, duration, locale, weekdays } = f;
+  const inflect = (n: number, forms: string[]) =>
+    forms[n % 100 > 10 && n % 100 < 15 ? 2 : n % 10 === 1 ? 0 : n % 10 > 1 && n % 10 < 5 ? 1 : 2];
+  const msgs = (n: number) =>
+    L(inflect(n, ["сообщение", "сообщения", "сообщений"]), n === 1 ? "message" : "messages");
+  const axis = Array.from({ length: 24 }, (_, i) => (i % 6 === 0 ? String(i + 100).slice(1) : ""));
+  const labelDay = (n: number) => L(inflect(n, ["день", "дня", "дней"]), n === 1 ? "day" : "days");
+  const period = new Date(r.peakDay + "T00:00:00Z");
   if (!r.total) return [];
   const s: Slide[] = [];
   s.push({
     title: L("История чата", "Our conversation"),
     value: num(r.total),
-    detail: L("сообщений за этот период", "messages in this period"),
+    detail: msgs(r.total) + L(" за ", " over ") + num(r.span) + " " + labelDay(r.span),
     label: L("Сообщения", "Messages"),
-    visual: "hours",
-    series: r.hours,
+    visual: "timeline",
+    series: r.daily.length > 1 ? r.daily : undefined,
+    caption: L("Сообщения за весь период", "Messages over time"),
   });
   if (personal && r.first?.text.trim())
     s.push({
@@ -76,40 +101,65 @@ export function storyPages(r: Data<"recognition">, f: Format, personal: boolean)
       anchor: r.first.id,
     });
   s.push({
-    title: L("Дней с сообщениями", "Days with messages"),
+    title: L("Дни на связи", "Days in touch"),
     value: num(r.days),
-    detail: L("Самая длинная серия подряд", "Longest streak") + " · " + num(r.streak) + L(" дн.", " days"),
+    detail:
+      r.span === r.days && r.days > 1
+        ? L("В чате писали каждый день", "There was a message every day")
+        : L("Самая длинная серия", "Longest streak") + " · " + num(r.streak) + " " + labelDay(r.streak),
     label: L("Дни общения", "Days together"),
-    visual: "type",
+    visual: "density",
+    series: r.density.length >= 7 ? r.density : undefined,
+    caption:
+      r.span <= 182
+        ? L("Один квадрат — один день", "One square per day")
+        : L("Чем ярче, тем больше активных дней", "Brighter tiles mean more active days"),
   });
   s.push({
     title: L("Самый активный день", "The busiest day"),
-    value: date(r.peakDay, true),
-    detail: L("За день написали", "Messages that day") + " · " + num(r.peak),
+    value: period.toLocaleDateString(locale === "ru" ? "ru-RU" : "en-GB", {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }),
+    detail: num(r.peak) + " " + msgs(r.peak) + L(" за день", " in one day"),
     label: L("Рекорд дня", "Busiest day"),
-    visual: "type",
+    visual: "hours",
+    series: r.peakHours,
+    axis,
+    caption: date(r.peakDay, true),
     anchor: r.peakId,
   });
   s.push({
-    title: L("Любимое время", "The busiest hour"),
+    title: L("Самый активный час", "The busiest hour"),
     value: (r.peakHour < 10 ? "0" : "") + r.peakHour + ":00",
     detail:
-      L("Сообщений за этот час по всем дням", "Messages in this hour across all days") +
-      " · " +
-      num(r.hours[r.peakHour]),
+      num(r.hours[r.peakHour]) +
+      " " +
+      msgs(r.hours[r.peakHour]) +
+      L(" с ", " from ") +
+      String(r.peakHour).padStart(2, "0") +
+      L(":00 до ", ":00 to ") +
+      String((r.peakHour + 1) % 24).padStart(2, "0") +
+      ":00",
     label: L("Час пик", "Peak hour"),
     visual: "hours",
     series: r.hours,
+    axis,
+    caption: L("Сообщения по часам", "Messages by hour"),
   });
   if (r.wordCount)
     s.push({
       title: L("Слов в переписке", "Words exchanged"),
       value: num(r.wordCount),
       detail:
-        L("Если читать по два слова в секунду, это около ", "At two words a second, that is about ") +
+        L("Читать по два слова в секунду — примерно ", "At two words a second, that is about ") +
         duration(Math.max(1, Math.round(r.wordCount / 2))),
-      label: L("Словами", "In words"),
-      visual: "type",
+      label: L("Слова", "Words"),
+      visual: "words",
+      series: r.lengths,
+      axis: ["1–3", "4–10", "11–20", "21+"],
+      caption: L("Сколько слов было в сообщении", "Messages by word count"),
     });
   if (personal && r.terms.length)
     s.push({
@@ -124,11 +174,21 @@ export function storyPages(r: Data<"recognition">, f: Format, personal: boolean)
     });
   if (r.known)
     s.push({
-      title: L("Голосом", "In your own voices"),
+      title: L("Голосовые сообщения", "Voice notes"),
       value: duration(Math.round(r.seconds)),
-      detail: L("Записей с указанной длиной", "Notes with duration") + " · " + num(r.known),
+      detail:
+        r.known === r.voices
+          ? num(r.known) +
+            " " +
+            L(inflect(r.known, ["запись", "записи", "записей"]), r.known === 1 ? "recording" : "recordings")
+          : L("Известна длительность ", "Duration known for ") +
+            num(r.known) +
+            L(" из ", " of ") +
+            num(r.voices),
       label: L("Голосовые", "Voice notes"),
-      visual: "type",
+      visual: "voice",
+      series: r.voiceDays.length > 2 ? r.voiceDays : undefined,
+      caption: L("Время в голосовых за весь период", "Recorded time across the period"),
     });
   if (personal && r.leader)
     s.push({
@@ -144,7 +204,10 @@ export function storyPages(r: Data<"recognition">, f: Format, personal: boolean)
       value: num(r.reactions),
       detail: L("Максимум под одним сообщением", "Most on one message") + " · " + num(r.most?.reactions || 0),
       label: L("Реакции", "Reactions"),
-      visual: "type",
+      visual: "weekday",
+      series: r.byWeekday,
+      axis: [...weekdays],
+      caption: L("Реакции по дню отправки сообщения", "Reactions by weekday of the message"),
       anchor: r.most?.id,
     });
   if (personal && r.most?.text && r.most.reactions)
@@ -157,32 +220,6 @@ export function storyPages(r: Data<"recognition">, f: Format, personal: boolean)
       anchor: r.most.id,
     });
   return s;
-}
-
-function spectrum(
-  ctx: CanvasRenderingContext2D,
-  values: number[],
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  light: boolean,
-  live: number,
-) {
-  const max = Math.max(...values, 1);
-  const space = w / values.length;
-  values.forEach((n, i) => {
-    const level = Math.min(1, Math.max(0, live * 1.7 - (i / values.length) * 0.7));
-    const height = 5 + (((h - 5) * n) / max) * (1 - (1 - level) ** 3);
-    ctx.fillStyle = light ? "#0567c1" : "#ffffff";
-    ctx.globalAlpha = n === max ? 1 : 0.32 + (0.44 * n) / max;
-    ctx.beginPath();
-    ctx.roundRect(x + i * space, y + h - height, space * 0.78, height, Math.min(space * 0.25, height / 2));
-    ctx.fill();
-  });
-  ctx.globalAlpha = 1;
-  ctx.font = font(24, 500);
-  for (const i of [0, 6, 12, 18]) ctx.fillText((i < 10 ? "0" : "") + i, x + i * space, y + h + 46);
 }
 
 export function drawSlide(
@@ -201,7 +238,14 @@ export function drawSlide(
     accent = "#0768c7";
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   const light = slide.visual !== "award" && at % 3 === 1;
-  const bg = slide.visual === "award" ? ink : light ? "#e7f3ff" : at % 3 === 0 ? accent : ink;
+  const bg =
+    slide.visual === "award"
+      ? ["#102c45", "#075996", "#174839"][at % 3]
+      : light
+        ? "#e7f3ff"
+        : at % 3 === 0
+          ? accent
+          : ink;
   const text = light ? ink : "#ffffff";
   ctx.globalAlpha = 1;
   ctx.fillStyle = bg;
@@ -231,27 +275,37 @@ export function drawSlide(
   ctx.globalAlpha = Math.min(1, live * 3);
   ctx.translate(0, 24 * (1 - Math.min(1, live * 2)) ** 2);
   if (slide.visual === "award") {
-    const size = paragraph(slide.title, 300, 82, 56, 265, 660);
-    ctx.fillStyle = "#92ceff";
-    paragraph(slide.value, 375 + size, 94, 43, 440, 680);
+    const size = paragraph(slide.title, 288, 75, 50, 215, 560);
+    ctx.fillStyle = at % 3 === 2 ? "#bde6d8" : "#a7d8ff";
+    paragraph(slide.value, 360 + size, 103, 44, 385, 680);
     ctx.fillStyle = text;
-    paragraph(slide.detail, 1040, 54, 39, 300, 500);
+    ctx.globalAlpha *= 0.32;
+    ctx.fillRect(p, 991, w - p * 2, 2);
+    ctx.globalAlpha = Math.min(1, live * 3);
+    print(slide.result || "", p, 1155, 104, 650);
+    paragraph(slide.detail, 1200, 45, 30, 205, 470);
   } else {
-    paragraph(slide.title, 300, 55, 38, 180, 550);
+    const quote = slide.visual === "quote";
+    const withGraph = !!slide.series;
+    paragraph(slide.title, 290, 55, 40, 173, 540);
     ctx.fillStyle = light ? accent : text;
-    const used = paragraph(
-      slide.value,
-      505,
-      slide.visual === "quote" ? 87 : slide.visual === "hours" ? 184 : 168,
-      40,
-      slide.visual === "hours" ? 275 : 590,
-      700,
-    );
+    let used = 0;
+    if (quote || slide.visual === "type") used = paragraph(slide.value, 495, quote ? 85 : 118, 40, 585, 670);
+    else {
+      const size = slide.visual === "timeline" ? 218 : 174;
+      ctx.font = font(size, 685);
+      const finalSize = Math.min(
+        size,
+        Math.floor(((w - 2 * p) * size) / Math.max(1, ctx.measureText(slide.value).width)),
+      );
+      print(slide.value, p, 665, finalSize, 685);
+      used = 172;
+    }
     ctx.fillStyle = text;
-    paragraph(slide.detail, 570 + used, 44, 29, slide.visual === "hours" ? 165 : 232, 470);
+    paragraph(slide.detail, 552 + used, 44, 32, withGraph ? 220 : 244, 470);
   }
   ctx.restore();
-  if (slide.series) spectrum(ctx, slide.series, p, 1080, w - p * 2, 220, light, live);
+  if (slide.series) graph(ctx, slide, light ? accent : text, live);
   ctx.fillStyle = text;
   ctx.globalAlpha = 0.85;
   print(period, p, 1496, 32);
@@ -264,6 +318,7 @@ export async function saveStory(
   format: "html" | "zip",
   ru: boolean,
   progress: (n: number) => void,
+  signal: AbortSignal,
 ) {
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
@@ -271,28 +326,24 @@ export async function saveStory(
   const files: Record<string, Uint8Array> = {},
     sources: string[] = [];
   for (const [i, slide] of slides.entries()) {
+    signal.throwIfAborted();
     drawSlide(canvas, slide, i, slides.length, period);
     if (format === "zip")
       files["chat-" + (i + 1) + ".png"] = new Uint8Array(await (await canvasBlob(canvas)).arrayBuffer());
-    else sources.push(canvas.toDataURL("image/png"));
+    else {
+      sources.push(canvas.toDataURL("image/png"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     progress((i + 1) / slides.length);
   }
+  signal.throwIfAborted();
   if (format === "zip") {
     const zipped = zipSync(files, { level: 0 });
     download(new Blob([new Uint8Array(zipped)], { type: "application/zip" }), "chat-stories.zip");
     return;
   }
   // Never embed user-supplied HTML, JSON or text. The deck contains only reviewed images.
-  const html =
-    '<!doctype html><html lang="' +
-    (ru ? "ru" : "en") +
-    '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\';img-src data:;style-src \'unsafe-inline\';script-src \'unsafe-inline\';base-uri \'none\'"><title>Chat Analyzer</title><style>*{box-sizing:border-box}body{margin:0;background:#101923;color:#fff;font:17px system-ui;display:grid;place-content:center;height:100dvh}img{display:block;width:100%;height:100%;object-fit:contain}main{height:min(89dvh,177vw);aspect-ratio:9/16;margin:auto}nav{display:flex;align-items:center;justify-content:space-between;gap:10px}button{background:none;color:inherit;padding:10px 22px;border:none;cursor:pointer;font-size:24px}button:disabled{opacity:.3}</style></head><body><main><img alt="Chat Analyzer" id="sheet"></main><nav><button id="prev" aria-label="' +
-    (ru ? "Назад" : "Previous") +
-    '">←</button><span id="num"></span><button id="next" aria-label="' +
-    (ru ? "Дальше" : "Next") +
-    '">→</button></nav><script>const a=' +
-    JSON.stringify(sources) +
-    ',view=document.getElementById("sheet"),b=document.getElementById("prev"),f=document.getElementById("next");let n=0;function go(i){n=Math.max(0,Math.min(a.length-1,i));view.src=a[n];b.disabled=!n;f.disabled=n===a.length-1;document.getElementById("num").textContent=(n+1)+" / "+a.length}b.onclick=()=>go(n-1);f.onclick=()=>go(n+1);view.onclick=e=>go(n+(e.offsetX>view.width/2?1:-1));onkeydown=e=>{if(e.key==="ArrowLeft")go(n-1);if(e.key==="ArrowRight")go(n+1)};go(0)</script></body></html>';
+  const html = album(sources, ru);
   download(new Blob([html], { type: "text/html;charset=utf-8" }), "chat-stories.html");
 }
 export function videoFormat() {
@@ -316,6 +367,7 @@ export async function saveVideo(
   const canvas = document.createElement("canvas");
   canvas.width = 720;
   canvas.height = 1280;
+  signal.throwIfAborted();
   const mime = videoFormat();
   if (!mime) throw new Error("video");
   const stream = canvas.captureStream(25),
@@ -328,6 +380,7 @@ export async function saveVideo(
     let timer = 0;
     await new Promise<void>((ok, fail) => {
       const stop = () => {
+        signal.removeEventListener("abort", stop);
         clearInterval(timer);
         if (recorder.state !== "inactive") recorder.stop();
       };

@@ -10,9 +10,10 @@ from tempfile import TemporaryDirectory
 
 
 def verify(binary, tmp):
-    backend = subprocess.Popen(
-        [str(binary.resolve()), str(tmp / "vault")], stdin=subprocess.PIPE, stdout=subprocess.PIPE
-    )
+    root = str((tmp / "vault").resolve())
+    if os.name == "nt" and not root.startswith("\\\\"):
+        root = "\\\\?\\" + root  # Same verbatim path Tauri supplies for portable copies.
+    backend = subprocess.Popen([str(binary.resolve()), root], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
 
         def run(op, **kw):
@@ -28,7 +29,9 @@ def verify(binary, tmp):
             raise AssertionError(op + " got no response")
 
         assert not run("status")["exists"]
+        assert not run("active")
         assert run("unlock", password="integration-example", create=True)["unlocked"]
+        assert run("active")
         path = tmp / "result.json"
         rows = [
             {"id": 1, "date": "2026-04-11T00:00:00", "from": "Max", "text": "Забронировать столик на пятницу"},

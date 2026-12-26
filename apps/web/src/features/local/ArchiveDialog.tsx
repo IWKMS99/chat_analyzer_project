@@ -33,12 +33,14 @@ export function ArchiveDialog({
   open,
   onClose,
   picker,
+  library,
   loading,
 }: {
   selection?: Selection;
   open: (file?: File, index?: number, extra?: File[]) => void;
   onClose: () => void;
   picker: boolean;
+  library?: () => void;
   loading: boolean;
 }) {
   const { num, L } = useFormat();
@@ -120,6 +122,14 @@ export function ArchiveDialog({
         <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
         <span>{L("Один или несколько JSON, всего до 128 МиБ", "One or more JSON files, 128 MiB total")}</span>
       </button>
+      {library && (
+        <button className="go" onClick={library}>
+          {L(
+            "Большой архив или голосовые? Открыть библиотеку",
+            "Large archive or voice notes? Open the library",
+          )}
+        </button>
+      )}
       <p className="privacy-note">
         <ShieldCheck />
         {L(

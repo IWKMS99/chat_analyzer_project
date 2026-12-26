@@ -159,7 +159,20 @@ export function demoFile() {
       date = new Date(String(m.date) + "Z");
     const hour = date.getUTCHours(),
       day = date.getUTCDate();
-    if (id % 11 === 0) m.text = voices[who][(id + day) % 3];
+    if (String(m.text).includes("доброе утро")) {
+      m.text =
+        hour >= 5 && hour <= 11
+          ? ["Доброе утро! Кто уже в пути?", "Всем доброе утро!", "С добрым утром! У нас солнце"][
+              (day + who) % 3
+            ]
+          : hour > 20 || hour < 4
+            ? [
+                "Спокойной ночи! Увидимся утром",
+                "Сладких снов!",
+                "Спокойной ночи, я ставлю будильник на семь",
+              ][(day + who) % 3]
+            : "Как вы там? Уже выбрались?";
+    } else if (id % 11 === 0) m.text = voices[who][(id + day) % 3];
     else if (id % 17 === 0)
       m.text =
         "Встречаемся " +
@@ -170,7 +183,7 @@ export function demoFile() {
         ["0", "1", "2", "3", "4", "5"][(day + id) % 6] +
         "0";
     else if (id % 6 === 0) m.text = voices[who][(day + who) % 3] + ". " + String(m.text);
-    else if (id % 8 === 0) m.text = running[(day + who) % 4];
+    else if (id % 8 === 0) m.text = running[hour > 11 ? (day + who) % 3 : (day + who) % 4];
     else if ((hour < 3 || hour === 23) && id % 3 === 0) m.text = "Спокойной ночи! Завтра на связи";
     else if (day < 5 && id % 7 === 0) m.text = "Утро на пристани";
     else if (date.getUTCMonth() === 8 && id % 13 === 0) m.text = "За грибами в субботу?";

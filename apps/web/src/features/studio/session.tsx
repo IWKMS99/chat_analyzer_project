@@ -9,12 +9,15 @@ import {
   Play,
   MessageSquareText,
   FolderOpen,
+  PlayCircle,
+  Image,
 } from "lucide-react";
 import { useFormat, pad, Dialog, Empty } from "../local/ui";
 import type { Archive, Selection } from "../local/useArchive";
 import type { Args, Data, Task, StudyRequest } from "./study";
 import { type Moment } from "./shared";
-import type { Page } from "../app/hooks/useUrlState";
+import { desktop, type Page } from "../app/hooks/useUrlState";
+import { request, type Media } from "../library/bridge";
 
 export type ChatProps = { archive: Archive; selection: Selection; go: (p: Page) => void };
 type Session = ChatProps & {
@@ -53,12 +56,24 @@ export function useStudy<K extends Task>(op: K, args: Args<K>, enabled = true) {
   return enabled && state?.key === key ? state.data : undefined;
 }
 
-export function StudioProvider({ children, ...props }: ChatProps & { children: ReactNode }) {
+export type StoredDraft = Pick<Session, "bookDraft" | "album" | "saved" | "attachments">;
+export function StudioProvider({
+  children,
+  drafts,
+  ...props
+}: ChatProps & { children: ReactNode; drafts: Map<number, StoredDraft> }) {
+  const room = props.selection.info.index;
+  const restore = drafts.get(room);
   const [active, inspect] = useState<{ id: string; chat?: number }>();
-  const [saved, setSaved] = useState<string[]>([]);
-  const [attachments, setFiles] = useState(new Map<string, File>());
-  const [album, setAlbum] = useState<File[]>([]);
-  const [bookDraft, setBookDraft] = useState<BookDraft>({ skip: [], omit: [], titles: {} });
+  const [saved, setSaved] = useState<string[]>(restore?.saved ?? []);
+  const [attachments, setFiles] = useState(restore?.attachments ?? new Map<string, File>());
+  const [album, setAlbum] = useState<File[]>(restore?.album ?? []);
+  const [bookDraft, setBookDraft] = useState<BookDraft>(
+    restore?.bookDraft ?? { skip: [], omit: [], titles: {} },
+  );
+  useEffect(() => {
+    drafts.set(room, { bookDraft, saved, attachments, album });
+  }, [drafts, room, bookDraft, saved, attachments, album]);
   const context: Session = {
     ...props,
     bookDraft,
@@ -187,8 +202,9 @@ export function LineActions({ id }: { id: string }) {
 }
 export function Attach({ compact = false }: { compact?: boolean }) {
   const { L } = useFormat(),
-    { attach, attachments, clearMedia } = useStudio();
+    { attach, attachments, clearMedia, selection } = useStudio();
   const id = useId();
+  if (selection.library) return null;
   return (
     <div className="file-pick">
       <input
@@ -240,11 +256,62 @@ export function mediaFile(files: Map<string, File>, m: Moment) {
     ? files.get(m.path) || (!m.path.includes("/") ? files.get(m.path.split("/").pop()!) : undefined)
     : undefined;
 }
+export const attachmentId = (m: Moment) => Number(/^library\/([1-9]\d*)$/.exec(m.path || "")?.[1]) || 0;
+
+function LibraryItem({ m }: { m: Moment }) {
+  const { L } = useFormat();
+  const [src, set] = useState<string>();
+  const [loading, pending] = useState(false);
+  const [error, fail] = useState(false);
+  const photo = m.kind === "photo";
+  if (src)
+    return photo ? (
+      <img className="line-image" src={src} alt={L("Фото из переписки", "Photo from chat")} />
+    ) : (
+      <audio controls src={src} preload="metadata" />
+    );
+  return (
+    <div className="play-media">
+      <button
+        className="go"
+        disabled={loading}
+        onClick={async () => {
+          pending(true);
+          fail(false);
+          try {
+            const media = await request<Media>({ op: "media", uid: attachmentId(m) });
+            set(media.url);
+          } catch {
+            fail(true);
+          } finally {
+            pending(false);
+          }
+        }}
+      >
+        {photo ? <Image size={15} /> : <PlayCircle size={15} />}
+        {loading
+          ? L("Открываем…", "Opening…")
+          : photo
+            ? L("Показать фото", "View photo")
+            : L("Открыть запись", "Open recording")}
+      </button>
+      {error && (
+        <p className="error-text" role="alert">
+          {L(
+            "Файл недоступен. Обновите выгрузку в библиотеке.",
+            "Unavailable file. Refresh the library import.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
 export function LocalMedia({ m }: { m: Moment }) {
-  const { attachments } = useStudio();
+  const { attachments, selection } = useStudio();
   const { L } = useFormat();
   const file = mediaFile(attachments, m);
   const url = useMedia(file);
+  if (desktop && selection.library && attachmentId(m)) return <LibraryItem key={m.path} m={m} />;
   if (!file || !url) return null;
   return m.kind === "photo" ? (
     <img loading="lazy" className="line-image" src={url} alt={L("Фото из переписки", "Photo from chat")} />
@@ -252,7 +319,17 @@ export function LocalMedia({ m }: { m: Moment }) {
     <audio controls preload="none" src={url} />
   ) : null;
 }
-export function Transcript({ rows, focus, chat }: { rows: Moment[]; focus?: string; chat?: number }) {
+export function Transcript({
+  rows,
+  focus,
+  chat,
+  compactDates = false,
+}: {
+  rows: Moment[];
+  focus?: string;
+  chat?: number;
+  compactDates?: boolean;
+}) {
   const { date, kinds, L, duration } = useFormat();
   const { selection } = useStudio();
   const current = chat === undefined || selection.info.index === chat;
@@ -263,7 +340,8 @@ export function Transcript({ rows, focus, chat }: { rows: Moment[]; focus?: stri
           <div className="line-heading">
             <strong dir="auto">{m.name}</strong>
             <time>
-              {date(m.time, true)} · {clock(m.time)}
+              {!compactDates && date(m.time, true) + " · "}
+              {clock(m.time)}
             </time>
             {current && (!focus ? <LineActions id={m.id} /> : <BookmarkButton id={m.id} />)}
           </div>

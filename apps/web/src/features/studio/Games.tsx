@@ -1,15 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import {
-  Play,
-  ArrowRight,
-  Check,
-  X,
-  RotateCcw,
-  Trophy,
-  ShieldCheck,
-  Eye,
-  RefreshCw,
-} from "lucide-react";
+import { Play, ArrowRight, Check, X, RotateCcw, Trophy, ShieldCheck, Eye, RefreshCw } from "lucide-react";
 import { useFormat, Empty, Panel, Dialog } from "../local/ui";
 import { modes, type Mode, type QuizOptions, type Riddle } from "./questions";
 import { useStudio, useStudy, Loading } from "./session";

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Dices, Search } from "lucide-react";
 import { useFormat, isoDay, DAY, Empty, Panel, Pager, pad } from "../local/ui";
 import type { Milestone } from "./memories";
@@ -9,14 +9,15 @@ export function CalendarView() {
   const { L, num, date, locale, weekdays } = useFormat(),
     { inspect, selection } = useStudio();
   const data = useStudy("calendar", {});
-  const [choice, pick] = useState(""),
+  const [week, firstWeek] = useState(false),
+    [choice, pick] = useState(""),
     [random, roll] = useState<number>(),
     [offset, skip] = useState(0);
   const [now] = useState(() => new Date());
   const day =
     choice || data?.days.reduce((best, x) => (x.count > best.count ? x : best)).day || selection.info.to;
   const index = data?.days.findIndex((x) => x.day === day) ?? -1;
-  const memory = useStudy("remember", { day, random, offset }, !!data);
+  const memory = useStudy("remember", { day, random, offset, week }, !!data);
   const months = useMemo(() => Array.from(new Set(data?.days.map((d) => d.day.slice(0, 7)) || [])), [data]);
   const calendar = useMemo(() => new Map((data?.days || []).map((d) => [d.day, d])), [data]);
   if (!data) return <Loading />;
@@ -33,6 +34,7 @@ export function CalendarView() {
   );
   function choose(d: string) {
     pick(d);
+    firstWeek(false);
     roll(undefined);
     skip(0);
   }
@@ -105,7 +107,14 @@ export function CalendarView() {
                   disabled={!count}
                   aria-label={label}
                   title={label}
-                  aria-pressed={day === key && random === undefined}
+                  aria-pressed={
+                    random === undefined &&
+                    (week
+                      ? count > 0 &&
+                        Date.parse(key) >= Date.parse(day) &&
+                        Date.parse(key) < Date.parse(day) + 7 * DAY
+                      : day === key)
+                  }
                   onClick={() => choose(key)}
                   data-level={level}
                 >
@@ -156,27 +165,38 @@ export function CalendarView() {
             className="go"
             onClick={() => {
               choose(selection.info.from);
-              inspect(data.events[0].message.id);
+              firstWeek(true);
+              if (window.innerWidth < 731)
+                document.querySelector(".memory-thread")?.scrollIntoView({ block: "start" });
             }}
           >
-            {L("К началу переписки", "Back to the start")} <ArrowRight size={14} />
+            {L("Первая неделя чата", "The first week")} <ArrowRight size={14} />
           </button>
         </Panel>
       </div>
       <section className="panel memory-thread">
         <header className="panel-head">
           <div>
-            <h2>{random !== undefined ? L("Из переписки", "Random memory") : date(day, true)}</h2>
+            <h2>
+              {random !== undefined
+                ? L("Из переписки", "Random memory")
+                : week
+                  ? L("Первая неделя", "First week")
+                  : date(day, true)}
+            </h2>
             <small>
               {random !== undefined
                 ? date(memory?.rows[0]?.time || day, true)
-                : L("Сообщений", "Messages") + " · " + num(selected?.count || 0)}
+                : L("Сообщений", "Messages") +
+                  " · " +
+                  num(week ? (memory?.total ?? 0) : selected?.count || 0)}
             </small>
           </div>
           <button
             className="btn"
             onClick={() => {
               skip(0);
+              firstWeek(false);
               roll(Math.floor(Math.random() * 2147483647));
             }}
           >
@@ -200,7 +220,7 @@ export function CalendarView() {
           <Loading />
         ) : (
           <>
-            <Transcript rows={memory.rows} />
+            <Transcript rows={memory.rows} compactDates={random === undefined && !week} />
             <Pager
               limit={25}
               total={memory.total}
@@ -226,6 +246,16 @@ export function PhraseView() {
   const [key, select] = useState(""),
     [filter, set] = useState("common"),
     [offset, skip] = useState(0);
+  const [length, limit] = useState(() => (window.innerWidth < 731 ? 5 : 10));
+  useEffect(() => {
+    const resize = () => {
+      const n = window.innerWidth < 731 ? 5 : 10;
+      limit(n);
+      skip((offset) => Math.floor(offset / n) * n);
+    };
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   const options = selection.info.people;
   const result = useStudy("sayings", { phrase: q, author });
   const reset = () => {
@@ -339,7 +369,7 @@ export function PhraseView() {
             </p>
           )}
           <div className="phrase-list">
-            {list.slice(offset, offset + 10).map((p) => (
+            {list.slice(offset, offset + length).map((p) => (
               <button
                 key={p.term}
                 aria-pressed={p === active}
@@ -354,7 +384,7 @@ export function PhraseView() {
             ))}
           </div>
           <Pager
-            limit={10}
+            limit={length}
             total={list.length}
             offset={offset}
             onChange={(n) => {

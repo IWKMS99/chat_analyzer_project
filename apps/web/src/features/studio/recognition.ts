@@ -25,6 +25,8 @@ function player(id: string) {
     voice: 0,
     texts: 0,
     characters: 0,
+    longest: 0,
+    shortest: Infinity,
     starts: 0,
     laughs: 0,
     photos: 0,
@@ -68,6 +70,10 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
     first: Message | undefined,
     last: Message | undefined;
   const days = new Map<string, number>();
+  const voiceDays = new Map<string, number>(),
+    byWeekday = Array<number>(7).fill(0),
+    lengths = [0, 0, 0, 0];
+  const dayOfWeek = (t: number) => (new Date(t).getUTCDay() + 6) % 7;
   for (const m of index.values()) {
     const p = roster.get(m.person)!;
     const ref = (key: Prize) => {
@@ -100,6 +106,7 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
       peakId = m.id;
     }
     p.total++;
+    ref("guest");
     if (m.starts) {
       p.starts++;
       ref("starter");
@@ -118,6 +125,7 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
       if (m.seconds !== undefined) {
         p.voice += m.seconds;
         seconds += m.seconds;
+        add(voiceDays, day, m.seconds);
         known++;
         ref("podcast");
       }
@@ -132,10 +140,22 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
     }
     hours[hr]++;
     reactions += m.reactions;
+    byWeekday[dayOfWeek(m.time)] += m.reactions;
     if (m.text.trim()) {
       p.texts++;
-      p.characters += Array.from(m.text.trim()).length;
-      wordCount += wordsCount(m.text);
+      const n = Array.from(m.text.trim()).length;
+      p.characters += n;
+      if (n > p.longest) {
+        p.longest = n;
+        p.references.novel = m.id;
+      }
+      if (n < p.shortest) {
+        p.shortest = n;
+        p.references.short = m.id;
+      }
+      const count = wordsCount(m.text);
+      wordCount += count;
+      if (count) lengths[count < 4 ? 0 : count < 11 ? 1 : count < 21 ? 2 : 3]++;
       for (const w of wordsOf(m.text)) if (words.size < 120000 || words.has(w)) add(words, w);
     }
     for (const part of m.breakdown || [])
@@ -167,9 +187,14 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
       .filter((x) => x.n !== null && (x.n > 0 || key === "fast"))
       .sort((a, b) => (low ? 1 : -1) * (b.n! - a.n!));
     if (!eligible.length) return;
+    if (["guest", "novel", "short", "fast"].includes(key) && eligible.length < 2) return;
     const { p, n } = eligible[0];
     const winners = eligible.filter((x) => x.n === n).map((x) => chat.names.get(x.p.id) || x.p.id);
-    if (people.length > 1 && winners.length === people.length) return;
+    if (
+      winners.length === people.length ||
+      (["guest", "novel", "short", "fast"].includes(key) && winners.length === eligible.length)
+    )
+      return;
     awards.push({
       key,
       value: n!,
@@ -195,7 +220,30 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
     give("short", (p) => (p.texts >= 5 ? p.characters / p.texts : null), true);
     give("return", (p) => p.revivals);
   }
+  // Keep the exports small even if the archive spans decades. Every bucket
+  // covers the same fraction of the period, including dates without messages.
+  const day0 = Math.floor(start / DAY),
+    span = Math.max(1, Math.floor(end / DAY) - day0 + 1);
+  const bucket = (source: Map<string, number>, max: number, activity = false) => {
+    const length = Math.min(span, max),
+      values = Array<number>(length).fill(0);
+    for (const [day, n] of source) {
+      const i = Math.floor(((Date.parse(day) / DAY - day0) * length) / span);
+      if (i >= 0 && i < length) values[i] += activity ? 1 : n;
+    }
+    return values;
+  };
+  const peakHours = new Array<number>(24).fill(0);
+  const peakDate = Date.parse(peakDay) / DAY;
+  for (const m of index.values()) if (Math.floor(m.time / DAY) === peakDate) peakHours[hour(m.time)]++;
   return {
+    span,
+    daily: bucket(days, 84),
+    density: bucket(days, 182, true),
+    voiceDays: bucket(voiceDays, 60),
+    peakHours,
+    byWeekday,
+    lengths,
     years: [...years],
     start,
     end,
@@ -217,7 +265,10 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
     seconds,
     known,
     terms: rankings(words, 5),
-    leader: leader ? { name: chat.names.get(leader.id) || leader.id, count: leader.total } : undefined,
+    leader:
+      leader && people.length > 1 && leader.total !== people[1]?.total
+        ? { name: chat.names.get(leader.id) || leader.id, count: leader.total }
+        : undefined,
     awards,
   };
 }

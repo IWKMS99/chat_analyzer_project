@@ -92,9 +92,19 @@ export function calendar({ chat }: Source, _: {}) {
     ),
   };
 }
+function lowerBound(messages: Message[], stamp: number) {
+  let from = 0,
+    to = messages.length;
+  while (from < to) {
+    const i = Math.floor((from + to) / 2);
+    if (messages[i].time < stamp) from = i + 1;
+    else to = i;
+  }
+  return from;
+}
 export function remember(
   { chat }: Source,
-  { day, offset = 0, random }: { day?: string; offset?: number; random?: number },
+  { day, offset = 0, random, week }: { day?: string; offset?: number; random?: number; week?: boolean },
 ) {
   const messages = chat.messages;
   if (random !== undefined) {
@@ -115,7 +125,7 @@ export function remember(
     };
   }
   const date = Date.parse(day || dateKey(messages[0].time));
-  const rows = messages.filter((row) => row.time >= date && row.time < date + DAY);
+  const rows = messages.slice(lowerBound(messages, date), lowerBound(messages, date + (week ? 7 : 1) * DAY));
   const words = new Map<string, number>();
   for (const row of rows) for (const word of wordsOf(row.text)) add(words, word);
   return {
@@ -133,7 +143,13 @@ export function book({ chat }: Source, { saved }: { saved: string[] }) {
   const sections: { key: SectionKey; lines: ReturnType<typeof moment>[]; stat?: number }[] = [];
   const picked = new Set<string>(saved);
   function include(key: SectionKey, lines: Message[], stat?: number) {
-    const unique = lines.filter((m) => !picked.has(m.id));
+    const seen = new Set<string>();
+    const unique = lines.filter((m) => {
+      const text = m.text.trim().toLowerCase();
+      if (picked.has(m.id) || (text && seen.has(text))) return false;
+      if (text) seen.add(text);
+      return true;
+    });
     if (!unique.length) return;
     unique.forEach((m) => picked.add(m.id));
     sections.push({ key, lines: unique.map((m) => moment(chat, m)), stat });
@@ -175,7 +191,12 @@ export function book({ chat }: Source, { saved }: { saved: string[] }) {
         .slice(0, 5),
       night.count,
     );
-  if (greetings.length > 1) include("ritual", sample(greetings, 4), greetings.length);
+  if (greetings.length > 1) {
+    const distinct = new Map<string, Message>();
+    for (const m of greetings)
+      if (!picked.has(m.id) && !distinct.has(m.text.toLowerCase())) distinct.set(m.text.toLowerCase(), m);
+    if (distinct.size > 1) include("ritual", sample([...distinct.values()], 4), greetings.length);
+  }
   const best = lines.filter((m) => dateKey(m.time) === peak.label);
   include("popular", sample(best, 4), peak.count);
   if (longest >= DAY) include("again", rows.slice(after, after + 3), Math.floor(longest / DAY));

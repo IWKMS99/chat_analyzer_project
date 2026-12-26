@@ -13,7 +13,6 @@ export interface Stored {
   vectors: number;
   transcripts: number;
   seconds: number | null;
-  bytes: number;
 }
 export interface Hit {
   id: string;
@@ -29,6 +28,8 @@ export interface Hit {
   hasFile: boolean;
 }
 export interface Status {
+  number: number;
+  libraries: number[];
   exists: boolean;
   unlocked: boolean;
   chats: Stored[];

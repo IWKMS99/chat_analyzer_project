@@ -54,14 +54,15 @@ function Player({
   };
   useEffect(() => {
     let stop = false;
-    const start = performance.now();
+    let start = -1;
     let raf: number;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     tick(0);
     const update = (now: number) => {
       if (!canvas.current || stop || !active) return;
+      if (start === -1) start = now;
       const elapsed = Math.max(0, now - start);
-      if (elapsed < 650 || reduced || !playing)
+      if (elapsed === 0 || (!reduced && elapsed < 650))
         drawSlide(
           canvas.current,
           active,
@@ -115,7 +116,7 @@ function Player({
       </div>
       <button
         className="story-frame"
-        aria-label={active.title + ". " + active.value + ". " + active.detail}
+        aria-label={active.title + ". " + active.value + ". " + (active.result || "") + " " + active.detail}
         onPointerDown={(e) => {
           touch.current = e.clientX;
         }}
@@ -207,14 +208,17 @@ function ExportStory({
     fail(false);
     try {
       await document.fonts.ready;
+      job.current.signal.throwIfAborted();
       if (kind === "png") {
         const c = document.createElement("canvas");
         c.width = 1080;
         c.height = 1920;
         drawSlide(c, slides[index], index, slides.length, period);
-        download(await canvasBlob(c), "chat-" + (awards ? "award" : "story") + "-" + (index + 1) + ".png");
+        const blob = await canvasBlob(c);
+        job.current.signal.throwIfAborted();
+        download(blob, "chat-" + (awards ? "award" : "story") + "-" + (index + 1) + ".png");
       } else if (kind === "video") await saveVideo(slides, period, job.current.signal, set);
-      else await saveStory(slides, period, kind, locale === "ru", set);
+      else await saveStory(slides, period, kind, locale === "ru", set, job.current.signal);
       if (!job.current.signal.aborted) close();
     } catch {
       fail(true);
@@ -308,8 +312,12 @@ export function Recap({ awards }: { awards: boolean }) {
               label: labels[a.key][0],
               title: labels[a.key][0],
               anchor: a.id,
-              value: [a.name, ...a.ties].join(", "),
-              detail: formatAward(a.key, a.value, fmt) + " · " + labels[a.key][1],
+              value:
+                a.ties.length > 3
+                  ? a.name + L(" и ещё ", " and ") + a.ties.length + L("", " others")
+                  : [a.name, ...a.ties].join(", "),
+              result: formatAward(a.key, a.value, fmt),
+              detail: labels[a.key][1],
             }))
           : storyPages(data, fmt, personal),
     [awards, data, personal, locale],
@@ -381,7 +389,9 @@ export function Recap({ awards }: { awards: boolean }) {
               {slides.map((s, i) => (
                 <button key={i} aria-current={i === index ? "true" : undefined} onClick={() => at(i)}>
                   <span>{s.label}</span>
-                  <b>{s.visual === "quote" ? L("Цитата", "Quote") : s.value}</b>
+                  <b>
+                    {s.visual === "quote" && s.anchor ? L("Цитата", "Quote") : s.value.split("\n").join(", ")}
+                  </b>
                 </button>
               ))}
             </div>

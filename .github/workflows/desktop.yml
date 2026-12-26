@@ -34,7 +34,7 @@ jobs:
             package: deb
             artifact: deb/*.deb
           - name: macOS-arm64
-            runner: macos-15
+            runner: macos-26
             package: dmg
             artifact: dmg/*.dmg
     runs-on: ${{ matrix.runner }}
@@ -78,6 +78,8 @@ jobs:
             apps/desktop/src-tauri/target/release/.fingerprint
             apps/desktop/src-tauri/target/release/build
           key: desktop-${{ matrix.name }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+      - name: Collect native dependency licences
+        run: python apps/desktop/backend/notices.py --rust
       - name: Build application
         run: pnpm --filter @chat-analyzer/desktop tauri build --ci --bundles ${{ matrix.package }}
       - name: Run packaged library on Windows

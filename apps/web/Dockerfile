@@ -6,7 +6,7 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 RUN corepack enable
 
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY LICENSE package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/api-contracts ./packages/api-contracts
 COPY apps/web ./apps/web
 

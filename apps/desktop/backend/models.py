@@ -1,5 +1,6 @@
 """Local speech and multilingual vector search. Weights are optional, pinned and verified."""
 
+from contextlib import ExitStack
 import hashlib
 import heapq
 import json
@@ -23,6 +24,44 @@ def file_ok(path, spec):
         return hashlib.file_digest(file, "sha256").hexdigest() == spec["sha256"]
 
 
+def local_model_path(root):
+    # Tauri can return a verbatim Windows path. CTranslate2 appends a forward slash
+    # to it, which is invalid for a path beginning with the verbatim prefix.
+    path = str(root)
+    if os.name == "nt":
+        if path.startswith("\\\\?\\UNC\\"):
+            return "\\\\" + path[8:]
+        return path.removeprefix("\\\\?\\")
+    return path
+
+
+def load_speech_model(root):
+    from faster_whisper import WhisperModel
+
+    settings = {
+        "device": "cpu",
+        "compute_type": "int8",
+        "cpu_threads": min(6, max(1, (os.cpu_count() or 2) // 2)),
+        "local_files_only": True,
+    }
+    try:
+        return WhisperModel(local_model_path(root), **settings)
+    except (RuntimeError, OSError):
+        if os.name != "nt":
+            raise Problem("model_load") from None
+    # When a system's narrow-path API cannot open the local script or a very long
+    # directory, feed only the already verified files to CTranslate2 via Python.
+    try:
+        with ExitStack() as stack:
+            files = {
+                name: stack.enter_context((root / name).open("rb"))
+                for name in ("tokenizer.json", "config.json", "model.bin", "vocabulary.txt")
+            }
+            return WhisperModel("verified-offline-model", files=files, **settings)
+    except (RuntimeError, OSError, ValueError):
+        raise Problem("model_load") from None
+
+
 class Models:
     def __init__(self, library):
         self.library = library
@@ -36,7 +75,10 @@ class Models:
             {
                 "id": tag,
                 "size": sum(f["size"] for f in spec["files"]),
-                "ready": all((self.directory / tag / Path(f["path"]).name).is_file() for f in spec["files"]),
+                "ready": all(
+                    (p := self.directory / tag / Path(f["path"]).name).is_file() and p.stat().st_size == f["size"]
+                    for f in spec["files"]
+                ),
             }
             for tag, spec in CATALOG.items()
         ]
@@ -178,15 +220,7 @@ class Models:
         if tag not in (TINY, SMALL):
             raise Problem("model")
         if self.speech_tag != tag:
-            from faster_whisper import WhisperModel
-
-            self.whisper = WhisperModel(
-                str(self.checked(tag)),
-                device="cpu",
-                compute_type="int8",
-                cpu_threads=min(6, os.cpu_count() or 2),
-                local_files_only=True,
-            )
+            self.whisper = load_speech_model(self.checked(tag))
             self.speech_tag = tag
         where, args = where_chat(data)
         where += " AND kind='voice' AND media!=''"
