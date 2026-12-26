@@ -289,10 +289,7 @@ export default function Library({ open, lockVault, initialQuestion }: Props) {
         L("Расшифровано", "Transcribed") +
           " · " +
           num(v.count) +
-          "   " +
-          L("Не удалось", "Failed") +
-          " · " +
-          num(v.failed),
+          (v.failed > 0 ? "   /   " + L("Не удалось", "Failed") + " · " + num(v.failed) : ""),
       );
       results(
         await request<Hit[]>({
@@ -577,8 +574,8 @@ export default function Library({ open, lockVault, initialQuestion }: Props) {
         <Panel title={L("Локальные модели", "Local models")}>
           <p className="muted">
             {L(
-              "Скачайте веса с Hugging Face или выберите папку с проверенными файлами. Поиск и распознавание работают на компьютере без отправки переписки и звука.",
-              "Download weights from Hugging Face or load verified files from a folder. The models run on your computer. Neither text nor audio is sent.",
+              "Скачайте модель с Hugging Face или выберите папку с её файлами. Переписка и голосовые останутся на компьютере.",
+              "Download a model from Hugging Face or select a folder with its files. Messages and voice notes stay on this device.",
             )}
           </p>
           {status.models.map((m) => (

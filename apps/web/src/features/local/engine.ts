@@ -1,3 +1,4 @@
+import type { ExportSource } from "./input";
 import { runStudy, type StudyRequest, type StudyResult } from "../studio/study";
 import { buildReport, matches } from "./metrics";
 import { type Chat, type Message, ImportError, readExport, mergeExports, MAX_LOCAL_BYTES } from "./parser";
@@ -83,7 +84,7 @@ export interface Report {
 }
 
 export type Request = { seq: number } & (
-  | { type: "load"; file: File; extra?: File[] }
+  | { type: "load"; file: ExportSource; extra?: ExportSource[] }
   | { type: "study"; request: StudyRequest }
   | { type: "select"; index: number }
   | { type: "report"; filters: Filters }

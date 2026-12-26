@@ -40,36 +40,38 @@ export function questions({ chat }: Source, options: QuizOptions) {
     for (let i = 0; i < count; i++) subset.push(items[Math.floor(random() * items.length)]);
     return subset;
   }
-  const normal = (s: string) =>
-    s.normalize("NFKC").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  function normal(s: string) {
+    const text = s.normalize("NFKC").toLowerCase().replace(/ё/g, "е").trim();
+    return /[^\S ]|  /.test(text) ? text.replace(/\s+/g, " ") : text;
+  }
   const banned = options.exclude.map(normal).filter(Boolean);
   const muted = new Set(options.muted);
-  const sensitive =
-    /(?:https?:|www\.|t\.me\/|@|(?:\d[\s().-]*){6,}|(?:[\p{L}\d-]+\.)+[\p{L}]{2,}(?:[/?#]|\s|$|[.,!?]))/iu;
-  const safe = (value: string) => {
-    const label = value.normalize("NFKC");
-    if (banned.length) {
-      const text = normal(label);
-      if (banned.some((w) => text.includes(w))) return false;
-    }
+  const domain = /(?:https?:|www\.|t\.me\/|@|(?:[\p{L}\d-]+\.)+[\p{L}]{2,}(?:[/?#]|\s|$|[.,!?]))/iu;
+  const longNumber = /\p{Nd}(?:[\s().–—-]*\p{Nd}){5}/u;
+  function allowed(label: string) {
+    if (banned.some((word) => label.includes(word))) return false;
     if (!options.hideLinks) return true;
-    if (!/[.:@]/u.test(label) && !/\d(?:[^\d]*\d){5}/u.test(label)) return true;
-    return !sensitive.test(label);
-  };
+    // Most messages have no domain punctuation. In particular a long number
+    // should never trigger an expensive Unicode domain search.
+    return !longNumber.test(label) && (!/[.:@]/.test(label) || !domain.test(label));
+  }
+  const safe = (value: string) => allowed(normal(value));
   const blocked = new Set(muted);
   for (const [id, name] of chat.names) if (!safe(name || id)) blocked.add(id);
-  const ok = (m: Message) =>
+  const ok = (m: Message, label?: string) =>
     !blocked.has(m.person) &&
     m.text.trim().length >= 5 &&
     m.text.length <= 175 &&
-    safe(m.text) &&
-    (!options.hideLinks || !m.links?.length);
+    (!options.hideLinks || !m.links?.length) &&
+    allowed(label ?? normal(m.text));
   const rows = chat.messages,
     eligible: number[] = [],
     labels = new Map<string, string>(),
     terms = new Map<string, Map<string, number>>();
   const globalCounts = new Map<string, number>();
-  const needWords = options.mode === "mix" || options.mode === "origin" || options.mode === "style";
+  const needOrigins = options.mode === "mix" || options.mode === "origin";
+  const needStyle = options.mode === "mix" || options.mode === "style";
+  const needWords = needOrigins || needStyle;
   const origins = new Map<string, { first: number; authors: Set<string> }>(),
     reactions = new Set<string>();
   const existing = new Set<string>(),
@@ -80,13 +82,13 @@ export function questions({ chat }: Source, options: QuizOptions) {
   const dates = new Set<string>();
   for (let i = 0; i < rows.length; i++) {
     const m = rows[i];
-    if (m.text.length <= 350) {
-      const normalized = normal(m.text);
+    const normalized = m.text.length <= 350 ? normal(m.text) : undefined;
+    if (normalized !== undefined) {
       if (existing.has(normalized)) repeated.add(normalized);
       else existing.add(normalized);
     }
-    if (!ok(m)) {
-      if (needWords && outside.size < 50000)
+    if (!ok(m, normalized)) {
+      if (needOrigins && outside.size < 50000)
         for (const t of wordsOf(m.text)) if (!origins.has(t)) outside.add(t);
       continue;
     }
@@ -104,12 +106,14 @@ export function questions({ chat }: Source, options: QuizOptions) {
     for (const token of wordsOf(m.text)) {
       if (banned.length && banned.some((w) => normal(token).includes(w))) continue;
       if (
+        needStyle &&
         (counted.has(token) || counted.size < 2400) &&
         (globalCounts.has(token) || globalCounts.size < 100000)
       ) {
         add(counted, token);
         add(globalCounts, token);
       }
+      if (!needOrigins) continue;
       if (!origins.has(token) && origins.size < 40000) origins.set(token, { first: i, authors: new Set() });
       const org = origins.get(token);
       if (org && org.authors.size < 3) org.authors.add(m.person);

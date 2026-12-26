@@ -61,6 +61,7 @@ export function Dialog({
 }) {
   const uid = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const pressedOutside = useRef(false);
   const { L } = useI18n();
   useEffect(() => {
     const el = dialog.current!;
@@ -72,9 +73,19 @@ export function Dialog({
       className={"popup " + className}
       ref={dialog}
       aria-labelledby={uid}
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(e) => {
+        pressedOutside.current = e.target === dialog.current;
+      }}
+      onPointerCancel={() => {
+        pressedOutside.current = false;
+      }}
       onClick={(e) => {
-        if (e.target === dialog.current) onClose();
+        if (e.target === dialog.current && pressedOutside.current) onClose();
+        pressedOutside.current = false;
       }}
     >
       <div className="popup-inner">

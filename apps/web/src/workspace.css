@@ -619,6 +619,13 @@ body:has(dialog[open]) {
   .heading h1 {
     align-self: center;
   }
+  .filter-actions .period span {
+    white-space: normal;
+    line-height: 1.3;
+    text-wrap: balance;
+    overflow: visible;
+    text-overflow: initial;
+  }
   .filter-actions .period > svg:last-child,
   .filter-actions .author > svg:last-child {
     display: none;
@@ -867,7 +874,7 @@ body:has(dialog[open]) {
   .heat-key span:first-child {
     width: 100%;
   }
-  .scope > svg {
+  .filter-actions .period > svg:first-child {
     display: none;
   }
 }
@@ -939,4 +946,14 @@ body:has(dialog[open]) {
     font-size: 11px;
     white-space: normal;
   }
+}
+
+.scope.return-report > svg:first-child {
+  display: block;
+  width: 17px;
+  fill: none;
+  color: var(--muted);
+}
+.scope.return-report:hover {
+  color: var(--accent-ink);
 }

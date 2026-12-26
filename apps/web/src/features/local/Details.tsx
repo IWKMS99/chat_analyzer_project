@@ -38,7 +38,7 @@ export function Summary({ report: r }: { report: Report }) {
   const stats = [
     [L("Сообщения", "Messages"), num(r.total)],
     [L("Участники", "Participants"), num(r.people.length)],
-    [L("Дни с сообщениями", "Active days"), num(r.daily.length)],
+    [L("Активные дни", "Active days"), num(r.daily.length)],
     [L("Реакции", "Reactions"), num(r.reactions)],
     [L("Медиана ответа", "Median reply time"), duration(r.medianSec)],
   ];

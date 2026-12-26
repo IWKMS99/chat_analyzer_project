@@ -367,7 +367,7 @@ export function Across() {
               type(e.target.value);
               if (!e.target.value) submit("");
             }}
-            placeholder={L("Кто советовал кафе у вокзала?", "Who suggested a café near the station?")}
+            placeholder={L("Кто советовал кафе?", "Who suggested a café?")}
             id="across-search"
             aria-label={L("Вопрос по архиву", "Ask the archive")}
           />

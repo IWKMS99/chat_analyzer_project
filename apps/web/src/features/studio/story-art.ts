@@ -339,15 +339,19 @@ export async function saveStory(
   signal.throwIfAborted();
   if (format === "zip") {
     const zipped = zipSync(files, { level: 0 });
-    await download(new Blob([new Uint8Array(zipped)], { type: "application/zip" }), "chat-stories.zip");
-    return;
+    return download(new Blob([new Uint8Array(zipped)], { type: "application/zip" }), "chat-stories.zip");
   }
   // Never embed user-supplied HTML, JSON or text. The deck contains only reviewed images.
   const html = album(sources, ru);
-  await download(new Blob([html], { type: "text/html;charset=utf-8" }), "chat-stories.html");
+  return download(new Blob([html], { type: "text/html;charset=utf-8" }), "chat-stories.html");
 }
 export function videoFormat() {
-  if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) return "";
+  if (
+    typeof MediaRecorder === "undefined" ||
+    !MediaRecorder.isTypeSupported ||
+    !HTMLCanvasElement.prototype.captureStream
+  )
+    return "";
   return (
     [
       "video/mp4;codecs=avc1.42001f",
@@ -408,9 +412,9 @@ export async function saveVideo(
         progress(elapsed / (seconds * slides.length));
       }, 40);
     });
-    if (signal.aborted) return;
+    if (signal.aborted) return false;
     if (!parts.length) throw new Error("empty");
-    await download(
+    return await download(
       new Blob(parts, { type: mime.split(";")[0] }),
       "chat-recap." + (mime.includes("mp4") ? "mp4" : "webm"),
     );

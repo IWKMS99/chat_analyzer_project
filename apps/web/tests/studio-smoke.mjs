@@ -1,9 +1,9 @@
 import { strict as assert } from "node:assert";
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const app = new URL("../dist-offline/index.html", import.meta.url).href;
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined });
+const browser = await launchBrowser();
 const ctx = await browser.newContext({
   offline: true,
   locale: "ru-RU",
@@ -221,6 +221,22 @@ try {
   await $("dialog").getByRole("button", { name: "Воспоминания", exact: true }).click();
   await $(".calendar").waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.setViewportSize({ width: 320, height: 568 });
+  for (const [page, action] of [
+    ["recap", "Сохранить"],
+    ["awards", "Сохранить"],
+    ["book", "Скачать книгу"],
+  ]) {
+    await jump(page, ".compact-save");
+    const saveButton = b(action);
+    const box = await saveButton.boundingBox();
+    assert.ok(box && box.y + box.height < 160 && box.height >= 42, "tap target for " + page);
+    await saveButton.click();
+    await $("dialog .export-options").waitFor();
+    await close();
+  }
+  await jump("overview", ".overview-stats");
+  assert.ok(await $(".period span").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
   console.log("No external requests or browser errors");

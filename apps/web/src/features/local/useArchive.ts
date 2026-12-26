@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import WorkerFactory from "./worker?worker&inline";
 import type { Filters, Info, Report, Request, Response } from "./engine";
+import { prepareInputs } from "./input";
 import { demoFile } from "../../../fixtures/demo";
 
 type Payload<T> = T extends unknown ? Omit<T, "seq"> : never;
@@ -42,18 +43,39 @@ export function useArchive(deferDemo: boolean) {
       } else receive(data);
     }
     client.addEventListener("message", listener);
-    client.postMessage({ ...input, seq: id });
+    const transfer =
+      input.type === "load"
+        ? [input.file, ...(input.extra ?? [])].flatMap((file) => ("contents" in file ? [file.contents] : []))
+        : [];
+    try {
+      client.postMessage({ ...input, seq: id }, transfer);
+    } catch {
+      client.removeEventListener("message", listener);
+      setError("unexpected");
+      setLoading(false);
+    }
     return () => client.removeEventListener("message", listener);
   }, []);
 
   const load = useCallback(
-    (file?: File, index?: number, extra?: File[], library = false) => {
+    async (file?: File, index?: number, extra?: File[], library = false) => {
       const isDemo = index === undefined ? !file : !!selection?.demo;
-      const request: Input =
-        index === undefined ? { type: "load", file: file ?? demoFile(), extra } : { type: "select", index };
       const ticket = ++opening.current;
       setError(undefined);
       setLoading(true);
+      let request: Input;
+      if (index === undefined) {
+        const current = () => ticket === opening.current;
+        const batch = await prepareInputs([file ?? demoFile(), ...(extra ?? [])], current);
+        if (!current() || !batch) return;
+        if (batch.error) {
+          setError(batch.error);
+          setLoading(false);
+          return;
+        }
+        const [primary, ...others] = batch.files;
+        request = { type: "load", file: primary, extra: others };
+      } else request = { type: "select", index };
       send(request, (response) => {
         if (ticket !== opening.current || response.type !== "info") return;
         setLoading(false);

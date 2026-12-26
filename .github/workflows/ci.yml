@@ -80,6 +80,15 @@ jobs:
           node apps/web/tests/browser-smoke.mjs
           node apps/web/tests/studio-smoke.mjs
 
+      - name: Cross-browser offline check
+        timeout-minutes: 8
+        run: |
+          node apps/web/node_modules/playwright-core/cli.js install --with-deps firefox webkit
+          for engine in firefox webkit; do
+            TEST_BROWSER=$engine node apps/web/tests/browser-smoke.mjs
+            TEST_BROWSER=$engine node apps/web/tests/studio-smoke.mjs
+          done
+
       - name: Save standalone app
         uses: actions/upload-artifact@v4
         with:

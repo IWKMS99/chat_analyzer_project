@@ -15,7 +15,17 @@ import {
   Images,
 } from "lucide-react";
 import { useFormat, Panel, Dialog } from "../local/ui";
-import { useStudio, useStudy, Loading, Attach, smallText, mediaFile, clock, attachmentId } from "./session";
+import {
+  StudioHeading,
+  useStudio,
+  useStudy,
+  Loading,
+  Attach,
+  smallText,
+  mediaFile,
+  clock,
+  attachmentId,
+} from "./session";
 import { canvasBlob, imagePdf, download, font, lineWrap, fitted } from "./paper";
 import type { Moment } from "./shared";
 import type { SectionKey } from "./memories";
@@ -347,6 +357,7 @@ export function Book() {
     const { signal } = control;
     set(0);
     fail(false);
+    let saved = false;
     try {
       if (format === "pdf") {
         const el = document.createElement("canvas"),
@@ -357,237 +368,259 @@ export function Book() {
           pages.push(await canvasBlob(el, "image/jpeg", 0.96));
           if (!signal.aborted) set(i + 1);
         }
-        if (!signal.aborted) await download(imagePdf(pages, W, H), "chat-book.pdf");
+        if (!signal.aborted) saved = await download(imagePdf(pages, W, H), "chat-book.pdf");
       } else {
         const html = await readingCopy(edition, fmt, signal, set);
-        if (!signal.aborted) await download(html, "chat-book.html");
+        if (!signal.aborted) saved = await download(html, "chat-book.html");
       }
     } catch {
       if (!signal.aborted) fail(true);
     } finally {
       if (job.current === control) {
         set(undefined);
-        show(false);
+        if (saved) show(false);
       }
     }
   }
-  if (!data || !sheets.length) return <Loading />;
+  if (!data || !sheets.length)
+    return (
+      <>
+        <StudioHeading page="book" />
+        <Loading />
+      </>
+    );
   const invert = (items: string[], s: string) =>
     items.includes(s) ? items.filter((i) => i !== s) : [...items, s];
   return (
-    <div className="book-layout">
-      <section className="book-preview">
-        <canvas ref={ref} role="img" aria-label={sheets[pos].label} width={W} height={H} />
-        <div className="sheet-controls">
-          <button
-            className="icon-button"
-            onClick={() => pick(pos - 1)}
-            aria-label={L("Предыдущая страница", "Previous page")}
-            disabled={!pos}
-          >
-            <ChevronLeft />
-          </button>
-          <span>
-            {pos + 1} / {sheets.length}
-          </span>
-          <button
-            className="icon-button"
-            onClick={() => pick(pos + 1)}
-            aria-label={L("Следующая страница", "Next page")}
-            disabled={pos === sheets.length - 1}
-          >
-            <ChevronRight />
-          </button>
-        </div>
-      </section>
-      <Panel title={L("Ваша книга", "Your book")} className="book-controls">
-        <label>
-          {L("Название", "Title")}
-          <input
-            className="field"
-            value={title}
-            maxLength={100}
-            onChange={(e) => change({ title: e.target.value })}
-          />
-        </label>
-        <label>
-          {L("Посвящение", "Dedication")}
-          <textarea
-            className="field"
-            rows={2}
-            value={note}
-            maxLength={240}
-            placeholder={L("Пара слов на обложке", "A few words on the cover")}
-            onChange={(e) => change({ note: e.target.value })}
-          />
-        </label>
-        <div className="cover-colors">
-          {[
-            [blue, L("Синий", "Blue")],
-            ["#14273b", L("Графит", "Graphite")],
-            ["#175441", L("Хвойный", "Pine")],
-          ].map(([color, label]) => (
-            <button
-              key={color}
-              aria-label={label}
-              title={label}
-              aria-pressed={accent === color}
-              onClick={() => change({ color })}
-              style={{ background: color }}
-            >
-              {accent === color && <Check size={16} />}
-            </button>
-          ))}
-        </div>
-        <h3>{L("Главы", "Chapters")}</h3>
-        {ordered.map((s, i) => {
-          if (s.key === "album" && !s.lines.some((m) => mediaFile(attachments, m))) return null;
-          return (
-            <div className="toc" key={s.key}>
-              <input
-                type="checkbox"
-                aria-label={labels[s.key]}
-                checked={!draft.skip.includes(s.key)}
-                onChange={() => change({ skip: invert(draft.skip, s.key) })}
-              />
-              <details>
-                <summary>
-                  {draft.titles[s.key] || labels[s.key]}{" "}
-                  <span>{s.lines.filter((m) => !draft.omit.includes(m.id)).length}</span>
-                </summary>
-                <input
-                  aria-label={L("Название главы", "Chapter title")}
-                  className="field"
-                  value={draft.titles[s.key] ?? labels[s.key]}
-                  maxLength={72}
-                  onChange={(e) => change({ titles: { ...draft.titles, [s.key]: e.target.value } })}
-                />
-                {s.key !== "album" && (
-                  <div className="chapter-moves">
-                    <button className="go" disabled={!i} onClick={() => swap(i, i - 1)}>
-                      <ArrowUp size={14} />
-                      {L("Выше", "Move up")}
-                    </button>
-                    <button
-                      className="go"
-                      disabled={i >= ordered.length - 1 || ordered[i + 1]?.key === "album"}
-                      onClick={() => swap(i, i + 1)}
-                    >
-                      <ArrowDown size={14} />
-                      {L("Ниже", "Move down")}
-                    </button>
-                  </div>
-                )}
-                {s.lines.map((m) => (
-                  <label key={m.id}>
-                    <input
-                      type="checkbox"
-                      checked={!draft.omit.includes(m.id)}
-                      onChange={() => change({ omit: invert(draft.omit, m.id) })}
-                    />
-                    <span>
-                      {m.name} · {smallText(m, fmt.kinds)}
-                    </span>
-                  </label>
-                ))}
-              </details>
-            </div>
-          );
-        })}
-        <button className="go" onClick={() => go("messages")}>
-          <Bookmark size={15} />
-          {L("Выбрать сообщения", "Choose messages")}
-          <ArrowRight size={14} />
-        </button>
-        <div className="book-files">
-          <label className="btn">
-            <ImagePlus />
-            {L("Добавить фото", "Add photos")}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              onChange={(e) => {
-                addPhotos(Array.from(e.target.files || []));
-                e.target.value = "";
-              }}
-            />
-          </label>
-          <Attach compact />
-          {selection.library && libraryPhotos.length > 0 && (
-            <button className="btn" disabled={linking} onClick={importPhotos}>
-              <Images />
-              {L("Из библиотеки", "From library")}
-            </button>
-          )}
-        </div>
-        {photoIssue && (
-          <p role="status" className="note">
-            {photoIssue}
-          </p>
-        )}
-        {album.map((file, i) => (
-          <button
-            key={i}
-            aria-label={L("Убрать фото ", "Remove photo ") + file.name}
-            className="remove-photo"
-            onClick={() => setAlbum(album.filter((_, k) => k !== i))}
-          >
-            <span>{file.name}</span>
-            <X size={14} />
-          </button>
-        ))}
-        <p className="note">
-          {L("Черновик хранится, пока открыт этот архив.", "This draft is kept until you close the archive.")}
-        </p>
-        {error && (
-          <p className="error-text" role="alert">
-            {L(
-              "Не удалось создать страницу. Уберите повреждённое фото и повторите.",
-              "Page unavailable. Remove the damaged photo and try again.",
-            )}
-          </p>
-        )}
+    <>
+      <StudioHeading page="book">
         <button
-          className="btn primary"
+          className="btn compact-save"
+          aria-label={L("Скачать книгу", "Download book")}
           disabled={linking || progress !== undefined}
           onClick={() => show(true)}
         >
           <Download />
-          {L("Скачать книгу", "Download book")}
+          <span>{L("Скачать", "Save")}</span>
         </button>
-        {popup && (
-          <Dialog title={L("Скачать книгу", "Download book")} onClose={cancel}>
-            <p>
+      </StudioHeading>
+      <div className="book-layout">
+        <section className="book-preview">
+          <canvas ref={ref} role="img" aria-label={sheets[pos].label} width={W} height={H} />
+          <div className="sheet-controls">
+            <button
+              className="icon-button"
+              onClick={() => pick(pos - 1)}
+              aria-label={L("Предыдущая страница", "Previous page")}
+              disabled={!pos}
+            >
+              <ChevronLeft />
+            </button>
+            <span>
+              {pos + 1} / {sheets.length}
+            </span>
+            <button
+              className="icon-button"
+              onClick={() => pick(pos + 1)}
+              aria-label={L("Следующая страница", "Next page")}
+              disabled={pos === sheets.length - 1}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        </section>
+        <Panel title={L("Ваша книга", "Your book")} className="book-controls">
+          <label>
+            {L("Название", "Title")}
+            <input
+              className="field"
+              value={title}
+              maxLength={100}
+              onChange={(e) => change({ title: e.target.value })}
+            />
+          </label>
+          <label>
+            {L("Посвящение", "Dedication")}
+            <textarea
+              className="field"
+              rows={2}
+              value={note}
+              maxLength={240}
+              placeholder={L("Пара слов на обложке", "A few words on the cover")}
+              onChange={(e) => change({ note: e.target.value })}
+            />
+          </label>
+          <div className="cover-colors">
+            {[
+              [blue, L("Синий", "Blue")],
+              ["#14273b", L("Графит", "Graphite")],
+              ["#175441", L("Хвойный", "Pine")],
+            ].map(([color, label]) => (
+              <button
+                key={color}
+                aria-label={label}
+                title={label}
+                aria-pressed={accent === color}
+                onClick={() => change({ color })}
+                style={{ background: color }}
+              >
+                {accent === color && <Check size={16} />}
+              </button>
+            ))}
+          </div>
+          <h3>{L("Главы", "Chapters")}</h3>
+          {ordered.map((s, i) => {
+            if (s.key === "album" && !s.lines.some((m) => mediaFile(attachments, m))) return null;
+            return (
+              <div className="toc" key={s.key}>
+                <input
+                  type="checkbox"
+                  aria-label={labels[s.key]}
+                  checked={!draft.skip.includes(s.key)}
+                  onChange={() => change({ skip: invert(draft.skip, s.key) })}
+                />
+                <details>
+                  <summary>
+                    {draft.titles[s.key] || labels[s.key]}{" "}
+                    <span>{s.lines.filter((m) => !draft.omit.includes(m.id)).length}</span>
+                  </summary>
+                  <input
+                    aria-label={L("Название главы", "Chapter title")}
+                    className="field"
+                    value={draft.titles[s.key] ?? labels[s.key]}
+                    maxLength={72}
+                    onChange={(e) => change({ titles: { ...draft.titles, [s.key]: e.target.value } })}
+                  />
+                  {s.key !== "album" && (
+                    <div className="chapter-moves">
+                      <button className="go" disabled={!i} onClick={() => swap(i, i - 1)}>
+                        <ArrowUp size={14} />
+                        {L("Выше", "Move up")}
+                      </button>
+                      <button
+                        className="go"
+                        disabled={i >= ordered.length - 1 || ordered[i + 1]?.key === "album"}
+                        onClick={() => swap(i, i + 1)}
+                      >
+                        <ArrowDown size={14} />
+                        {L("Ниже", "Move down")}
+                      </button>
+                    </div>
+                  )}
+                  {s.lines.map((m) => (
+                    <label key={m.id}>
+                      <input
+                        type="checkbox"
+                        checked={!draft.omit.includes(m.id)}
+                        onChange={() => change({ omit: invert(draft.omit, m.id) })}
+                      />
+                      <span>
+                        {m.name} · {smallText(m, fmt.kinds)}
+                      </span>
+                    </label>
+                  ))}
+                </details>
+              </div>
+            );
+          })}
+          <button className="go" onClick={() => go("messages")}>
+            <Bookmark size={15} />
+            {L("Выбрать сообщения", "Choose messages")}
+            <ArrowRight size={14} />
+          </button>
+          <div className="book-files">
+            <label className="btn">
+              <ImagePlus />
+              {L("Добавить фото", "Add photos")}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={(e) => {
+                  addPhotos(Array.from(e.target.files || []));
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <Attach compact />
+            {selection.library && libraryPhotos.length > 0 && (
+              <button className="btn" disabled={linking} onClick={importPhotos}>
+                <Images />
+                {L("Из библиотеки", "From library")}
+              </button>
+            )}
+          </div>
+          {photoIssue && (
+            <p role="status" className="note">
+              {photoIssue}
+            </p>
+          )}
+          {album.map((file, i) => (
+            <button
+              key={i}
+              aria-label={L("Убрать фото ", "Remove photo ") + file.name}
+              className="remove-photo"
+              onClick={() => setAlbum(album.filter((_, k) => k !== i))}
+            >
+              <span>{file.name}</span>
+              <X size={14} />
+            </button>
+          ))}
+          <p className="note">
+            {L(
+              "Черновик хранится, пока открыт этот архив.",
+              "This draft is kept until you close the archive.",
+            )}
+          </p>
+          {error && (
+            <p className="error-text" role="alert">
               {L(
-                "В книге могут быть имена, цитаты и фотографии. Проверьте выбранные страницы перед отправкой.",
-                "The book may contain names, quotes and photos. Check the pages before sharing.",
+                "Не удалось создать страницу. Уберите повреждённое фото и повторите.",
+                "Page unavailable. Remove the damaged photo and try again.",
               )}
             </p>
-            {progress === undefined ? (
-              <div className="export-options">
-                <button onClick={() => save("pdf")}>
-                  <FileText />
-                  {L("Скачать PDF", "Save PDF")}
-                  <small>{L("Для печати", "Print")}</small>
-                </button>
-                <button onClick={() => save("html")}>
-                  <BookOpen />
-                  {L("Читать в браузере", "Read in browser")}
-                  <small>HTML</small>
-                </button>
-              </div>
-            ) : (
-              <>
-                <progress className="full-progress" value={progress} max={sheets.length} />
-                <button className="btn" onClick={cancel}>
-                  {L("Отменить", "Cancel")}
-                </button>
-              </>
-            )}
-          </Dialog>
-        )}
-      </Panel>
-    </div>
+          )}
+          <button
+            className="btn primary"
+            disabled={linking || progress !== undefined}
+            onClick={() => show(true)}
+          >
+            <Download />
+            {L("Скачать книгу", "Download book")}
+          </button>
+          {popup && (
+            <Dialog title={L("Скачать книгу", "Download book")} onClose={cancel}>
+              <p>
+                {L(
+                  "В книге могут быть имена, цитаты и фотографии. Проверьте выбранные страницы перед отправкой.",
+                  "The book may contain names, quotes and photos. Check the pages before sharing.",
+                )}
+              </p>
+              {progress === undefined ? (
+                <div className="export-options">
+                  <button onClick={() => save("pdf")}>
+                    <FileText />
+                    {L("Скачать PDF", "Save PDF")}
+                    <small>{L("Для печати", "Print")}</small>
+                  </button>
+                  <button onClick={() => save("html")}>
+                    <BookOpen />
+                    {L("Читать в браузере", "Read in browser")}
+                    <small>HTML</small>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <progress className="full-progress" value={progress} max={sheets.length} />
+                  <button className="btn" onClick={cancel}>
+                    {L("Отменить", "Cancel")}
+                  </button>
+                </>
+              )}
+            </Dialog>
+          )}
+        </Panel>
+      </div>
+    </>
   );
 }

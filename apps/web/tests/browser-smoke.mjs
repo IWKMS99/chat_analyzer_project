@@ -1,9 +1,9 @@
 import { strict as assert } from "node:assert";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 // A production file:// smoke test. No dev server, mocks or network.
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined });
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({
     offline: true,

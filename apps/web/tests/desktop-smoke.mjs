@@ -91,7 +91,17 @@ await p.exposeFunction("rpc", (op, payload) => {
 await p.addInitScript(() => {
   window.__TAURI__ = {
     core: {
-      async invoke(op, args) {
+      async invoke(op, args, options) {
+        if (op === "save_output") {
+          if (!(args instanceof Uint8Array)) throw Error("Native export must be bytes");
+          window.output = {
+            name: options.headers["x-export-name"],
+            head: Array.from(args.slice(0, 4)),
+            size: args.length,
+          };
+          if (window.failSave) throw "extension";
+          return !window.cancelSave;
+        }
         const reply = await window.rpc(op, args);
         if (reply?.error) throw reply.error;
         return reply?.ok;
@@ -204,6 +214,44 @@ try {
   await unlock(pass + "2");
   await $(".empty-library").waitFor();
   assert.doesNotMatch(await $("body").innerText(), /Арина|Диалог 1/);
+  await b("Заблокировать").click();
+  await $(".unlock").waitFor();
+  await side("Обзор");
+  await $(".scope small").waitFor();
+  const capture = async (action, pattern, signature) => {
+    await p.evaluate(() => delete window.output);
+    await action.click();
+    await p.waitForFunction(() => !!window.output);
+    const saved = await p.evaluate(() => window.output);
+    assert.match(saved.name, pattern);
+    assert.ok(saved.size > 100);
+    assert.deepEqual(saved.head.slice(0, signature.length), signature);
+  };
+  await b("Экспорт отчёта").click();
+  await b(/Итоги без имён/).click();
+  await capture(b("Скачать PNG"), /^chat-summary\.png$/, [137, 80, 78, 71]);
+  await p.evaluate(() => (window.failSave = true));
+  await b("Скачать PNG").click();
+  await b("Понятно").click();
+  await p.evaluate(() => (window.failSave = false));
+  await p.keyboard.press("Escape");
+  await side("Воспоминания");
+  await b("Книга").click();
+  await b("Скачать книгу").click();
+  await p.evaluate(() => (window.cancelSave = true));
+  await capture(b(/Скачать PDF/), /^chat-book\.pdf$/, [37, 80, 68, 70]);
+  await b(/Скачать PDF/).waitFor();
+  await p.evaluate(() => (window.cancelSave = false));
+  await capture(b(/Скачать PDF/), /^chat-book\.pdf$/, [37, 80, 68, 70]);
+  await $("dialog").waitFor({ state: "hidden" });
+  await side("Итоги");
+  await b("Сохранить").click();
+  await capture(b(/Все изображения/), /^chat-stories\.zip$/, [80, 75, 3, 4]);
+  await $("dialog").waitFor({ state: "hidden" });
+  await b("Сохранить").click();
+  await capture(b(/Интерактивный альбом/), /^chat-stories\.html$/, [60, 33]);
+  await $("dialog").waitFor({ state: "hidden" });
+  console.log("Native PNG, PDF, ZIP and album export payloads and save error recovery passed");
   assert.deepEqual(errors, []);
   console.log(
     "Query handoff, native filters, media, reload, simulated idle lock and library isolation passed",

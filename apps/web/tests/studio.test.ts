@@ -3,6 +3,7 @@ import { demoFile } from "../fixtures/demo";
 import { LocalEngine } from "../src/features/local/engine";
 import { readExport, mergeExports } from "../src/features/local/parser";
 import { runStudy } from "../src/features/studio/study";
+import { MAX_LOCAL_BYTES, prepareInputs } from "../src/features/local/input";
 import { modes, questions } from "../src/features/studio/questions";
 import { duet, connections, compareChats } from "../src/features/studio/dialogue";
 import { recognition } from "../src/features/studio/recognition";
@@ -62,7 +63,69 @@ async function context(source: unknown = dataset) {
   );
   return { chats, chat: chats[0], index: 0 };
 }
+describe("standalone import", () => {
+  it("guards the whole batch before reading and ignores a superseded selection", async () => {
+    let read = false;
+    const file = {
+      size: MAX_LOCAL_BYTES,
+      arrayBuffer: async () => {
+        read = true;
+        return new ArrayBuffer(0);
+      },
+    } as File;
+    const small = new File(["123"], "a.json");
+    expect(await prepareInputs([file, small], () => true)).toEqual({ error: "too_large" });
+    expect(read).toBe(false);
+    expect(await prepareInputs([file], () => false)).toBeUndefined();
+    expect(read).toBe(false);
+    expect(await prepareInputs([file], () => true)).toEqual({ error: "read" });
+  });
+  it("moves offline bytes to the same parser, including UTF-8 and BOM", async () => {
+    const batch = await prepareInputs(
+      [new File(["\ufeff" + JSON.stringify(dataset)], "archive.json")],
+      () => true,
+    );
+    const first = batch!.files![0];
+    const incoming = structuredClone(first, { transfer: [first.contents] });
+    expect(first.contents.byteLength).toBe(0);
+    const parsed = await readExport(incoming);
+    expect(parsed[0].name).toBe("Семья");
+    expect(parsed[0].messages[0].text).toContain("❤️");
+  });
+});
+
 describe("stories and archive data", () => {
+  it("keeps private strings and ambiguous duplicates out of game prompts", async () => {
+    const texts = [
+      "Солнечная погода",
+      "Едем с ночёвкой",
+      "Шоколадный торт",
+      "Едем  с\nночевкой",
+      "Почта foo@example.org",
+      "Всё на example.com/x",
+      "номер ١٢٣ – ٤٥٦",
+      "мой код １２３-４５６",
+      "личное @john",
+      "ПАРОЛЬ для двери",
+      "Контакт +1 (555) 12-34",
+      "Ещё один участник",
+    ];
+    const src = await context({
+      messages: texts.map((text, i) =>
+        msg(i + 1, i === texts.length - 1 ? "@hidden" : "A" + (i % 3), "2024-01-02T08:01:00", text),
+      ),
+    });
+    const play = questions(src, {
+      mode: "author",
+      seed: 152,
+      rounds: 12,
+      exclude: ["пароль"],
+      muted: [],
+      hideLinks: true,
+    });
+    expect(play.eligible).toBe(4);
+    expect(play.deck.map((q) => q.text).sort()).toEqual([texts[0], texts[2]].sort());
+  });
   it("preserves identity, durations, relative media and transcriptions through the worker", async () => {
     const engine = new LocalEngine();
     expect(

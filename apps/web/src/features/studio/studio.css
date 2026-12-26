@@ -900,6 +900,13 @@ audio {
   text-align: left;
   overflow-wrap: anywhere;
 }
+.hit:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+.hit:last-child {
+  padding-bottom: 4px;
+}
 .hit header {
   display: flex;
   justify-content: space-between;

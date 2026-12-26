@@ -9,6 +9,7 @@ import {
   CircleHelp,
   ChevronDown,
   Server,
+  ArrowLeft,
   FolderLock,
   Archive as ArchiveIcon,
   ShieldCheck,
@@ -124,6 +125,9 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
       </button>
     );
   };
+  const closeLabel = selection?.library
+    ? L("Закрыть отчёт", "Close report")
+    : L("Закрыть файл", "Close file");
   const importLabel = L("Открыть чат", "Open chat");
   const themeLabel = dark ? L("Светлая тема", "Light theme") : L("Тёмная тема", "Dark theme");
   const tools = (
@@ -184,10 +188,10 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
             </span>
           </button>
         )}
-        {info && !selection.demo && (
+        {info && !selection.demo && !server && !library && (
           <button onClick={() => show("clear")}>
             <X />
-            {L("Закрыть файл", "Close file")}
+            {closeLabel}
           </button>
         )}
       </div>
@@ -229,10 +233,19 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           >
             <Menu />
           </button>
-          {server || library ? (
+          {library && info ? (
+            <button className="scope return-report" onClick={() => go("overview")}>
+              <ArrowLeft />
+              <span>
+                {selection?.demo
+                  ? L("К демочату", "Back to demo")
+                  : chat?.name || L("К отчёту", "Back to report")}
+              </span>
+            </button>
+          ) : server || library ? (
             <div className="scope scope-label">
               {server ? <Server /> : <FolderLock />}
-              <span>{server ? titles.server : titles.library}</span>
+              <span>{server ? titles.server : L("На этом устройстве", "On this device")}</span>
             </div>
           ) : (
             <button className="scope" onClick={() => show("chats")}>
@@ -305,10 +318,15 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                   <span>
                     {
                       {
-                        too_large: L(
-                          "Файл больше 128 МиБ или в нём слишком много уникальных слов. Выберите меньший период в Telegram.",
-                          "Over 128 MiB or too many unique terms. Export a shorter period in Telegram.",
-                        ),
+                        too_large: desktop
+                          ? L(
+                              "Архив не помещается в быстрый отчёт. Импортируйте его в библиотеку и выберите период.",
+                              "This archive is too large to open directly. Import it into the library and select a date range.",
+                            )
+                          : L(
+                              "Файл больше 128 МиБ или в нём слишком много уникальных слов. Выберите меньший период в Telegram.",
+                              "Over 128 MiB or too many unique terms. Export a shorter period in Telegram.",
+                            ),
                         json: L(
                           "Не удалось прочитать JSON. Выберите result.json из экспорта Telegram.",
                           "Invalid JSON. Choose result.json from a Telegram export.",
@@ -338,9 +356,21 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                     </button>
                   ) : (
                     <>
-                      <button className="btn" onClick={() => show("open")}>
-                        {L("Другой файл", "Choose file")}
-                      </button>
+                      {desktop && error === "too_large" ? (
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            archive.setError(undefined);
+                            go("library");
+                          }}
+                        >
+                          {L("В библиотеку", "Open library")}
+                        </button>
+                      ) : (
+                        <button className="btn" onClick={() => show("open")}>
+                          {L("Другой файл", "Choose file")}
+                        </button>
+                      )}
                       <button
                         className="icon-button"
                         aria-label={L("Закрыть", "Dismiss")}
@@ -414,12 +444,17 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
       )}
       {dialog === "help" && <HelpDialog onClose={close} />}
       {dialog === "clear" && (
-        <Dialog title={L("Закрыть файл?", "Close file?")} onClose={close}>
+        <Dialog title={closeLabel + "?"} onClose={close}>
           <p>
-            {L(
-              "В памяти останется только пример. Чтобы вернуться к этому чату, откройте файл ещё раз.",
-              "Only the demo will remain. Reopen your file to see this chat again.",
-            )}
+            {selection?.library
+              ? L(
+                  "Черновик книги и закладки исчезнут. Переписка сохранится в библиотеке. Чтобы закрыть доступ, нажмите на замок вверху.",
+                  "The book draft and bookmarks will be cleared. Your library stays open. Use the lock in the toolbar to lock it.",
+                )
+              : L(
+                  "Черновики книг и закладки исчезнут. Исходные файлы останутся на устройстве.",
+                  "Book drafts and bookmarks will be cleared. Your original files stay on this device.",
+                )}
           </p>
           <button
             className="btn primary"
@@ -429,7 +464,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
               go("overview");
             }}
           >
-            {L("Закрыть файл", "Close file")}
+            {closeLabel}
           </button>
         </Dialog>
       )}

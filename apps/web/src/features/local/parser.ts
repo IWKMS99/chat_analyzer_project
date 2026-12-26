@@ -1,7 +1,7 @@
 import type { Kind, Row } from "./engine";
 
-// The worker materializes a JSON document. Reject oversize files before reading any bytes.
-export const MAX_LOCAL_BYTES = 128 * 1024 * 1024;
+import { MAX_LOCAL_BYTES, type ExportSource } from "./input";
+export { MAX_LOCAL_BYTES } from "./input";
 
 export class ImportError extends Error {
   constructor(readonly code: "too_large" | "read" | "json" | "schema" | "empty") {
@@ -246,11 +246,12 @@ export function mergeExports(input: Chat[]): Chat[] {
   });
 }
 
-export async function readExport(file: File): Promise<Chat[]> {
+export async function readExport(file: ExportSource): Promise<Chat[]> {
   if (file.size > MAX_LOCAL_BYTES) throw new ImportError("too_large");
   let data: unknown;
   try {
-    data = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+    const text = "contents" in file ? new TextDecoder().decode(file.contents) : await file.text();
+    data = JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch (error) {
     throw new ImportError(error instanceof SyntaxError ? "json" : "read");
   }

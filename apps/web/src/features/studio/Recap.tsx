@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useFormat, Dialog, Empty } from "../local/ui";
-import { Loading, useStudy, useStudio } from "./session";
+import { StudioHeading, Loading, useStudy, useStudio } from "./session";
 import {
   drawSlide,
   formatAward,
@@ -218,8 +218,13 @@ function ExportStory({
         job.current.signal.throwIfAborted();
         if (!(await download(blob, "chat-" + (awards ? "award" : "story") + "-" + (index + 1) + ".png")))
           return;
-      } else if (kind === "video") await saveVideo(slides, period, job.current.signal, set);
-      else await saveStory(slides, period, kind, locale === "ru", set, job.current.signal);
+      } else {
+        const saved =
+          kind === "video"
+            ? await saveVideo(slides, period, job.current.signal, set)
+            : await saveStory(slides, period, kind, locale === "ru", set, job.current.signal);
+        if (!saved) return;
+      }
       if (!job.current.signal.aborted) close();
     } catch {
       fail(true);
@@ -323,119 +328,146 @@ export function Recap({ awards }: { awards: boolean }) {
           : storyPages(data, fmt, personal),
     [awards, data, personal, locale],
   );
-  if (!data) return <Loading />;
+  const page = awards ? "awards" : "recap";
+  if (!data)
+    return (
+      <>
+        <StudioHeading page={page} />
+        <Loading />
+      </>
+    );
   const index = Math.min(current, Math.max(0, slides.length - 1)),
     active = slides[index];
   const period =
     (selection.demo ? L("Демо · ", "Demo · ") : "") +
     range(new Date(data.start).toISOString().slice(0, 10), new Date(data.end).toISOString().slice(0, 10));
   return (
-    <div className="recap-layout">
-      {active && (
-        <Player slides={slides} period={period} at={index} setAt={at} expand={() => setPopup("full")} />
-      )}
-      <section className="panel recap-settings">
-        <header className="panel-head">
-          <h2>{awards ? L("Награды чата", "Chat awards") : L("История чата", "Chat stories")}</h2>
-          <select
-            value={year}
-            onChange={(e) => {
-              choose(+e.target.value);
-              at(0);
-            }}
-            className="field"
-            aria-label={L("Год", "Year")}
+    <>
+      <StudioHeading page={page}>
+        {active && (
+          <button
+            className="btn compact-save"
+            aria-label={L("Сохранить", "Save")}
+            onClick={() => setPopup("save")}
           >
-            <option value="0">{L("Всё время", "All time")}</option>
-            {data.years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </header>
-        {!awards ? (
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={personal}
+            <Download />
+            <span>{L("Сохранить", "Save")}</span>
+          </button>
+        )}
+      </StudioHeading>
+      <div className="recap-layout">
+        {active && (
+          <Player slides={slides} period={period} at={index} setAt={at} expand={() => setPopup("full")} />
+        )}
+        <section className="panel recap-settings">
+          <header className="panel-head">
+            <h2>{awards ? L("Награды чата", "Chat awards") : L("История чата", "Chat stories")}</h2>
+            <select
+              value={year}
               onChange={(e) => {
-                show(e.target.checked);
+                choose(+e.target.value);
                 at(0);
               }}
-            />
-            {L("Добавить имена, слова и цитаты", "Include names, words and quotes")}
-          </label>
-        ) : (
-          <details className="explain">
-            <summary>{L("За что дают награды", "How awards work")}</summary>
-            <p>
-              {L(
-                "Учитываем только подтверждённые события. Для скорости нужны три прямых ответа, для длины текста и редких появлений от пяти сообщений. При равенстве делим награду. Если результат одинаков у всех, пропускаем номинацию.",
-                "Speed needs three direct replies. Message length and rare appearances need at least five posts. Tied winners share the card. Identical results across everyone are skipped.",
-              )}
-            </p>
-          </details>
-        )}
-        {!slides.length ? (
-          <Empty>
-            {L(
-              "Пока нечего сравнивать. Для номинаций нужны разные результаты хотя бы двух авторов.",
-              "Awards require different results from at least two authors.",
-            )}
-          </Empty>
-        ) : (
-          <>
-            <div className="slide-list">
-              {slides.map((s, i) => (
-                <button key={i} aria-current={i === index ? "true" : undefined} onClick={() => at(i)}>
-                  <span>{s.label}</span>
-                  <b>
-                    {s.visual === "quote" && s.anchor ? L("Цитата", "Quote") : s.value.split("\n").join(", ")}
-                  </b>
-                </button>
+              className="field"
+              aria-label={L("Год", "Year")}
+            >
+              <option value="0">{L("Всё время", "All time")}</option>
+              {data.years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
               ))}
-            </div>
-            {active.anchor && (
-              <button className="go" onClick={() => inspect(active.anchor!)}>
-                {L("Открыть в переписке", "Open in context")}
-                <ArrowRight size={14} />
-              </button>
-            )}
-            <div className="recap-actions">
-              <button className="btn primary" onClick={() => setPopup("full")}>
-                <Play />
-                {L("Смотреть истории", "Play stories")}
-              </button>
-              <button className="btn" onClick={() => setPopup("save")}>
-                <Download />
-                {L("Сохранить", "Save")}
-              </button>
-            </div>
-            <p className="privacy-note">
-              <ShieldCheck />
-              {awards || personal
-                ? L("Карточки с личными данными.", "Cards contain personal data.")
-                : L("Без имён и сообщений.", "Names and messages are hidden.")}
-            </p>
-          </>
+            </select>
+          </header>
+          {!awards ? (
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={personal}
+                onChange={(e) => {
+                  show(e.target.checked);
+                  at(0);
+                }}
+              />
+              {L("Добавить имена, слова и цитаты", "Include names, words and quotes")}
+            </label>
+          ) : (
+            <details className="explain">
+              <summary>{L("За что дают награды", "How awards work")}</summary>
+              <p>
+                {L(
+                  "Учитываем только подтверждённые события. Для скорости нужны три прямых ответа, для длины текста и редких появлений от пяти сообщений. При равенстве делим награду. Если результат одинаков у всех, пропускаем номинацию.",
+                  "Speed needs three direct replies. Message length and rare appearances need at least five posts. Tied winners share the card. Identical results across everyone are skipped.",
+                )}
+              </p>
+            </details>
+          )}
+          {!slides.length ? (
+            <Empty>
+              {L(
+                "Пока нечего сравнивать. Для номинаций нужны разные результаты хотя бы двух авторов.",
+                "Awards require different results from at least two authors.",
+              )}
+            </Empty>
+          ) : (
+            <>
+              <div className="slide-list">
+                {slides.map((s, i) => (
+                  <button key={i} aria-current={i === index ? "true" : undefined} onClick={() => at(i)}>
+                    <span>{s.label}</span>
+                    <b>
+                      {s.visual === "quote" && s.anchor
+                        ? L("Цитата", "Quote")
+                        : s.value.split("\n").join(", ")}
+                    </b>
+                  </button>
+                ))}
+              </div>
+              {active.anchor && (
+                <button className="go" onClick={() => inspect(active.anchor!)}>
+                  {L("Открыть в переписке", "Open in context")}
+                  <ArrowRight size={14} />
+                </button>
+              )}
+              <div className="recap-actions">
+                <button className="btn primary" onClick={() => setPopup("full")}>
+                  <Play />
+                  {L("Смотреть истории", "Play stories")}
+                </button>
+                <button className="btn" onClick={() => setPopup("save")}>
+                  <Download />
+                  {L("Сохранить", "Save")}
+                </button>
+              </div>
+              <p className="privacy-note">
+                <ShieldCheck />
+                {awards || personal
+                  ? L("Карточки с личными данными.", "Cards contain personal data.")
+                  : L("Без имён и сообщений.", "Names and messages are hidden.")}
+              </p>
+            </>
+          )}
+        </section>
+        {popup === "full" && (
+          <Dialog
+            className="story-dialog"
+            onClose={() => setPopup(undefined)}
+            title={L("Истории", "Stories")}
+          >
+            <Player full slides={slides} period={period} at={index} setAt={at} />
+          </Dialog>
         )}
-      </section>
-      {popup === "full" && (
-        <Dialog className="story-dialog" onClose={() => setPopup(undefined)} title={L("Истории", "Stories")}>
-          <Player full slides={slides} period={period} at={index} setAt={at} />
-        </Dialog>
-      )}
-      {popup === "save" && (
-        <ExportStory
-          period={period}
-          slides={slides}
-          index={index}
-          close={() => setPopup(undefined)}
-          names={awards || personal}
-          awards={awards}
-        />
-      )}
-    </div>
+        {popup === "save" && (
+          <ExportStory
+            period={period}
+            slides={slides}
+            index={index}
+            close={() => setPopup(undefined)}
+            names={awards || personal}
+            awards={awards}
+          />
+        )}
+      </div>
+    </>
   );
 }

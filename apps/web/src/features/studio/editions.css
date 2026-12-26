@@ -1,4 +1,7 @@
 /* The gallery has one output, with its actions and contents on the facing page. */
+.heading > .compact-save {
+  display: none;
+}
 .book-layout,
 .recap-layout {
   grid-template-columns: minmax(0, 1.16fr) minmax(360px, 1fr);

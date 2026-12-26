@@ -102,6 +102,19 @@
   .heading:has(+ .subnav) {
     margin-bottom: 6px;
   }
+  .heading:has(> .compact-save) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .heading > .compact-save {
+    display: inline-flex;
+    align-self: center;
+    min-width: 44px;
+    padding: 8px 12px;
+  }
+  .book-controls > .primary,
+  .recap-settings > .recap-actions {
+    display: none;
+  }
   .heading h1:only-child {
     grid-column: 1/-1;
   }
@@ -275,7 +288,8 @@
   }
   .story-frame,
   .film-strip {
-    width: min(100%, 30svh);
+    width: min(100%, 29svh);
+    min-width: min(180px, 95%);
     max-width: none;
   }
   .large-player {
@@ -297,15 +311,6 @@
   }
   .recap-settings .check-row {
     order: 1;
-  }
-  .recap-actions {
-    order: 2;
-    justify-content: stretch;
-  }
-  .recap-actions button {
-    flex: 1;
-    padding: 8px;
-    white-space: normal;
   }
   .recap-settings > .privacy-note {
     order: 3;
@@ -414,6 +419,9 @@
   }
 }
 @media (max-width: 389px) {
+  .heading > .compact-save span {
+    display: none;
+  }
   .subnav {
     gap: 0 12px;
     font-size: 12px;

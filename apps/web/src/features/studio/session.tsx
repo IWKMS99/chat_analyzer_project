@@ -1,3 +1,4 @@
+import { groupFor, useSections, Subnav } from "./navigation";
 import type { BookDraft } from "./Book";
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import {
@@ -157,6 +158,19 @@ export function MonthAxis({ months }: { months: string[] }) {
         </span>
       ))}
     </div>
+  );
+}
+export function StudioHeading({ page, children }: { page: Page; children?: ReactNode }) {
+  const { go } = useStudio();
+  const { labels } = useSections();
+  return (
+    <>
+      <div className="heading">
+        <h1>{labels[groupFor(page)]}</h1>
+        {children}
+      </div>
+      <Subnav page={page} go={go} />
+    </>
   );
 }
 export function Loading() {
