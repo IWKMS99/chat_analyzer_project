@@ -156,6 +156,28 @@ body:has(dialog[open]) {
   margin-left: auto;
   max-width: 40%;
 }
+.chat-options.chat-picker {
+  max-height: min(53dvh, 480px);
+  overscroll-behavior: contain;
+}
+.chat-picker button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 7px;
+  padding: 8px 6px;
+}
+.chat-picker button[aria-current] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.chat-picker button span {
+  grid-column: 2;
+}
+.chat-picker button small {
+  max-width: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .chat-options button:disabled {
   color: var(--muted);
 }
@@ -874,7 +896,22 @@ body:has(dialog[open]) {
   .heat-key span:first-child {
     width: 100%;
   }
-  .filter-actions .period > svg:first-child {
+}
+@media (max-width: 470px) {
+  .filter-actions .period {
+    width: calc(55% - 4px);
+  }
+  .filter-actions .author {
+    width: calc(45% - 4px);
+    max-width: none;
+  }
+}
+@media (max-width: 354px) {
+  .filter-actions .period > svg:first-child,
+  .filter-actions .author > svg:first-child {
+    display: none;
+  }
+  .mobile-tools .locale > svg {
     display: none;
   }
 }

@@ -1,8 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { ArrowRight, ArrowLeftRight, ChevronDown } from "lucide-react";
-import { useFormat, Empty, Panel, Avatar } from "../local/ui";
+import { useFormat, Empty, Panel, Avatar, initials } from "../local/ui";
 import { useStudy, useStudio, Loading, Playback, ChartCursor, MonthAxis, monthName } from "./session";
-import { initials } from "./shared";
 import { placeNetwork } from "./network";
 
 function Partner({

@@ -67,27 +67,30 @@ export function ArchiveDialog({
               placeholder={L("Найти чат", "Find chat")}
             />
           )}
-          <div className="chat-options">
+          <div className="chat-options chat-picker">
             {options?.map((c) => (
               <button
                 key={c.index}
+                aria-current={info.index === c.index ? "true" : undefined}
                 disabled={!c.count || loading}
                 onClick={() => (info.index === c.index ? onClose() : open(undefined, c.index))}
               >
                 {info.index === c.index && <Check />}
-                <span>{c.name}</span>
+                <span dir="auto">{c.name}</span>
                 <small>{num(c.count)}</small>
               </button>
             ))}
             {!options?.length && <p>{L("Чатов не найдено", "No chats found")}</p>}
           </div>
-          <p className="note">
-            {L(
-              "Пропущено служебных, повторных и некорректных записей",
-              "Skipped service, duplicate and invalid records",
-            )}{" "}
-            · {num(info.skipped)}
-          </p>
+          {info.skipped > 0 && (
+            <p className="note">
+              {L(
+                "Пропущено служебных, повторных и некорректных записей",
+                "Skipped service, duplicate and invalid records",
+              )}{" "}
+              · {num(info.skipped)}
+            </p>
+          )}
         </>
       )}
       <input
@@ -101,47 +104,56 @@ export function ArchiveDialog({
           if (f) open(f, undefined, Array.from(e.target.files || []).slice(1));
         }}
       />
-      <button
-        className={"drop-zone" + (drag ? " drag" : "")}
-        disabled={loading}
-        onClick={() => fileInput.current?.click()}
-        onDragOver={(e) => {
-          e.stopPropagation();
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.stopPropagation();
-          e.preventDefault();
-          const f = e.dataTransfer.files[0];
-          if (f) open(f, undefined, Array.from(e.dataTransfer.files).slice(1));
-        }}
-      >
-        <FileUp size={28} />
-        <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
-        <span>{L("Один или несколько JSON, всего до 128 МиБ", "One or more JSON files, 128 MiB total")}</span>
-      </button>
-      {library && (
-        <button className="go" onClick={library}>
-          {L(
-            "Большой архив или голосовые? Открыть библиотеку",
-            "Large archive or voice notes? Open the library",
-          )}
+      {picker && info ? (
+        <button className="btn" disabled={loading} onClick={() => fileInput.current?.click()}>
+          <FileUp />
+          {selection.demo
+            ? L("Открыть свой JSON", "Open your JSON")
+            : L("Открыть другой файл", "Open another file")}
         </button>
-      )}
-      <p className="privacy-note">
-        <ShieldCheck />
-        {L("Переписка останется на этом устройстве.", "Your chats stay on this device.")}
-      </p>
-      {!picker && (
+      ) : (
         <>
+          <button
+            className={"drop-zone" + (drag ? " drag" : "")}
+            disabled={loading}
+            onClick={() => fileInput.current?.click()}
+            onDragOver={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              setDrag(true);
+            }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              const f = e.dataTransfer.files[0];
+              if (f) open(f, undefined, Array.from(e.dataTransfer.files).slice(1));
+            }}
+          >
+            <FileUp size={28} />
+            <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
+            <span>
+              {L("Один или несколько JSON, всего до 128 МиБ", "One or more JSON files, 128 MiB total")}
+            </span>
+          </button>
+          {library && (
+            <button className="go" onClick={library}>
+              {L(
+                "Большой архив или голосовые? Открыть библиотеку",
+                "Large archive or voice notes? Open the library",
+              )}
+            </button>
+          )}
+          <p className="privacy-note">
+            <ShieldCheck />
+            {L("Переписка останется на этом устройстве.", "Your chats stay on this device.")}
+          </p>
           <h3>{L("Как получить файл", "How to export")}</h3>
           <Steps />
         </>
       )}
       {!selection?.demo && (
-        <button className="btn" disabled={loading} onClick={() => open()}>
+        <button className={picker ? "go" : "btn"} disabled={loading} onClick={() => open()}>
           {L("Открыть демочат", "Open demo chat")}
         </button>
       )}
@@ -149,7 +161,7 @@ export function ArchiveDialog({
   );
 }
 
-export function HelpDialog({ onClose }: { onClose: () => void }) {
+export function HelpDialog({ onClose, privacy = false }: { onClose: () => void; privacy?: boolean }) {
   const { L } = useFormat();
   return (
     <Dialog title={L("Как это работает", "How it works")} onClose={onClose}>
@@ -160,7 +172,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         )}
       </p>
       <Steps />
-      <details className="help-topic">
+      <details open={privacy} className="help-topic">
         <summary>{L("Где хранится переписка", "Where messages live")}</summary>
         {desktop ? (
           <>

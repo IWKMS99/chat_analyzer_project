@@ -350,8 +350,12 @@ select option {
   font-size: 12px;
 }
 .mobile-tools {
-  margin-top: 16px;
-  justify-content: space-between;
+  margin-left: auto;
+  gap: 3px;
+  padding-right: 6px;
+}
+.mobile-nav .side-bottom > button.privacy {
+  display: none;
 }
 .workbench {
   margin-left: var(--bar);

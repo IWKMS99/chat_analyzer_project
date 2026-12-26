@@ -64,7 +64,8 @@ export const wordsOf = (text: string) => allWords(text).filter(rankedWord);
 export const HI = /(?:добр\p{L}*\s+утр|с\s+добрым\s+утр|доброго\s+утр|добречк|good\s+morning)/iu;
 export const BYE =
   /(?:спокойн\p{L}*\s+ноч|добр\p{L}*\s+ноч|сладк\p{L}*\s+сн|споки|спок[иу]ш|good\s*night|sweet dreams)/iu;
-export const LOVE = /[❤♥💕💓💗💖💘💝🧡💛💚💙💜🤎🖤🤍🩷🩵🩶💞💟]/gu;
+// These signals match chat text, never decorative interface icons.
+export const LOVE = /[❤♥💕💓💗💖💘💝🧡💛💚💙💜🤎🖤🤍🩷🩵🩶💞💟]/gu; // taste-skill-ignore
 export function seeded(seed: number) {
   let state = seed >>> 0 || 1;
   return () => {
@@ -86,14 +87,6 @@ export function excerpt({ chats, index }: Source, args: { id: string; chat?: num
 export const wordsCount = (text: string) => {
   return allWords(text).length;
 };
-export const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => Array.from(s)[0])
-    .join("")
-    .toUpperCase();
 export function best<T>(list: T[], value: (item: T) => number) {
   let hit: T | undefined;
   for (const x of list) if (!hit || value(x) > value(hit)) hit = x;

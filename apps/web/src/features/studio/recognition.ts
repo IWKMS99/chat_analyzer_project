@@ -2,6 +2,7 @@ import { type Source, DAY, allWords, rankings, rankedWord, add, moment, hour, da
 import { medianSeconds } from "../local/metrics";
 import type { Message } from "../local/parser";
 
+const LAUGHTER = /😂|🤣|😆|😁/; // taste-skill-ignore: Telegram reaction data
 export type Prize =
   | "owl"
   | "fast"
@@ -161,7 +162,7 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
       for (const w of tokens) if (rankedWord(w) && (words.size < 120000 || words.has(w))) add(words, w);
     }
     for (const part of m.breakdown || [])
-      if (/😂|🤣|😆|😁/.test(part.label)) {
+      if (LAUGHTER.test(part.label)) {
         p.laughs += part.count;
         ref("comic");
       }

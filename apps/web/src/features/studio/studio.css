@@ -822,6 +822,16 @@ audio {
 }
 .adoption button span {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phrase-list button b,
+.adoption button b,
+.adoption time,
+.mini-stats > div > b {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .adoption button b {
   min-width: 44px;

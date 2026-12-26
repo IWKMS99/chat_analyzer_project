@@ -42,7 +42,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
       (preference("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) ===
       "dark",
   );
-  const [dialog, show] = useState<"open" | "help" | "chats" | "clear" | "menu" | null>(null);
+  const [dialog, show] = useState<"open" | "help" | "privacy" | "chats" | "clear" | "menu" | null>(null);
   const [drag, dragging] = useState(false);
   const [saveError, setSaveError] = useState<string>();
   useEffect(() => {
@@ -180,7 +180,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           {L("Как это работает", "How it works")}
         </button>
         {!server && (
-          <button className="privacy" onClick={() => show("help")}>
+          <button className="privacy" onClick={() => show("privacy")}>
             <ShieldCheck />
             <span>
               <b>{L("Локальный режим", "Local mode")}</b>
@@ -418,11 +418,8 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
         </main>
       </div>
       {dialog === "menu" && (
-        <Dialog title="Chat Analyzer" onClose={close}>
-          <div className="mobile-nav">
-            {sidebar}
-            <div className="mobile-tools">{tools}</div>
-          </div>
+        <Dialog title={L("Меню", "Menu")} onClose={close} tools={tools}>
+          <div className="mobile-nav">{sidebar}</div>
         </Dialog>
       )}
       {(dialog === "open" || dialog === "chats") && (
@@ -442,7 +439,9 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           loading={loading}
         />
       )}
-      {dialog === "help" && <HelpDialog onClose={close} />}
+      {(dialog === "help" || dialog === "privacy") && (
+        <HelpDialog privacy={dialog === "privacy"} onClose={close} />
+      )}
       {dialog === "clear" && (
         <Dialog title={closeLabel + "?"} onClose={close}>
           <p>

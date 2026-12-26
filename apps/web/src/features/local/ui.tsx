@@ -52,10 +52,12 @@ export function Dialog({
   title,
   children,
   onClose,
+  tools,
   className = "",
 }: {
   className?: string;
   title: string;
+  tools?: ReactNode;
   children: ReactNode;
   onClose: () => void;
 }) {
@@ -91,6 +93,7 @@ export function Dialog({
       <div className="popup-inner">
         <header>
           <h2 id={uid}>{title}</h2>
+          {tools && <div className="mobile-tools">{tools}</div>}
           <button className="icon-button" aria-label={L("Закрыть", "Close")} onClick={onClose}>
             <X />
           </button>
@@ -129,14 +132,17 @@ export function Go({ onClick, label }: { onClick: () => void; label: string }) {
     </button>
   );
 }
-export function Avatar({ name, index }: { name: string; index: number }) {
-  const letters = name
-    .trim()
-    .split(/\s+/)
+export function initials(name: string) {
+  // Skip punctuation-only segments in names such as "Артём / Дизайн".
+  const parts = name.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu);
+  if (!parts) return Array.from(name.trim())[0] || "?";
+  return parts
     .slice(0, 2)
-    .map((s) => Array.from(s)[0])
-    .join("")
-    .toUpperCase();
+    .map((s) => Array.from(s.toUpperCase())[0])
+    .join("");
+}
+export function Avatar({ name, index }: { name: string; index: number }) {
+  const letters = initials(name);
   return (
     <span className={"avatar hue-" + (index % 7)} aria-hidden>
       {letters}

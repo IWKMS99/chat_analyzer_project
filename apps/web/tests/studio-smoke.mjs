@@ -218,6 +218,8 @@ try {
   await p.locator("dialog").getByRole("button", { name: "Закончить", exact: true }).click();
   await $(".compact-mode select").waitFor();
   await b("Меню").click();
+  const prefs = await $("dialog .mobile-tools").boundingBox();
+  assert.ok(prefs && prefs.y + prefs.height < 200);
   await $("dialog").getByRole("button", { name: "Воспоминания", exact: true }).click();
   await $(".calendar").waitFor();
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -237,6 +239,15 @@ try {
   }
   await jump("overview", ".overview-stats");
   assert.ok(await $(".period span").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await $(".scope").click();
+  await $(".chat-picker button[aria-current]").waitFor();
+  assert.equal(await $("dialog .drop-zone").count(), 0);
+  assert.ok(
+    await $(".chat-picker small")
+      .first()
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await close();
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
   console.log("No external requests or browser errors");
