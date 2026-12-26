@@ -3,20 +3,28 @@
 ## Components
 
 - `apps/api`: FastAPI service for uploads, analysis lifecycle, and dashboard delivery.
+- `apps/desktop` contains a Tauri shell and a packaged Python library engine.
 - `apps/web`: React + Vite client for analysis management and dashboard rendering.
 - `packages/analyzer-core`: shared Python analysis engine.
 - `packages/api-contracts`: generated TypeScript client/types from backend OpenAPI.
 
 ## Browser analysis
 
-The local workspace in `apps/web/src/features/local` runs in a Web Worker. It reads the selected
-file, recognizes a single chat, a message array or an account export under `chats.list`, and
+The local workspace in `apps/web/src/features/local` runs in a Web Worker. The page transfers file buffers to the worker, which recognizes a single chat, a message array or an account export under `chats.list`, and
 keeps the parsed conversations in memory. Search pages and reports share the same filters. Only
 the requested results are copied to the page. This path does not send the export to the API.
 
 The local report uses the wall clock written in a date without an offset. It converts explicit
 offsets to UTC and uses Unix seconds as a fallback. Its reply timing uses explicit Telegram
 replies to another person when the target is present. The keyword list uses local tokenization.
+
+The studio views in `features/studio` use message references for calendars, phrase histories, pair statistics, reply edges, stories, quizzes and books. File input and detailed views share a 128 MiB budget per selection.
+
+## Desktop library
+
+The desktop build uses `features/library`. Rust manages a packaged child process over standard input and output. The library needs no HTTP listener. It streams JSON into SQLCipher and stores message IDs for incremental imports. Attachments remain external. Overview counts and text search can run on the whole library. A detailed report loads a bounded selection into the web workspace.
+
+FTS5 supports text retrieval. Optional multilingual E5 uses a quantized ONNX model with 256-token truncation and normalized 384-dimensional embeddings stored as float16. Whisper transcribes local media with timestamps. Both run on the user's machine. Downloads require an explicit action and are checked against a pinned manifest. See [native build and protocol tests](build-desktop.en.md).
 
 ## Server analysis
 

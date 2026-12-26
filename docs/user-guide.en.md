@@ -4,6 +4,8 @@ Choose **Open chat** to process a file in the current browser tab. To send a fil
 
 If you have not started the app yet, see [Getting started](getting-started.en.md).
 
+For incremental updates, multi-gigabyte exports, semantic search or automated voice transcription, start with the [desktop library](desktop.en.md).
+
 ## Get your export
 
 1. Open the conversation in Telegram Desktop on your computer.
@@ -17,9 +19,9 @@ Try the fictional **Demo** chat first, or open the [small JSON example](../examp
 
 Choose **Open chat** or drop your JSON on the local dashboard. On mobile, use the menu to navigate between sections. You can switch language and theme at any time.
 
-- Local analysis accepts a single chat, a message array or an account export containing `chats.list`. Click the chat name at the top to switch conversations. Each chat has its own report.
+- Local analysis accepts a single chat, a message array or an account export containing `chats.list`. Click the chat name at the top to switch conversations. Select several JSON files at once to explore them in **All chats**.
 - The chat picker shows how many records were skipped, including service events, duplicate IDs and entries without a usable date or content.
-- The local limit is 128 MiB. The browser reads the entire JSON file into memory. If your device runs out of memory or the file contains too many distinct terms, export one chat over a shorter period.
+- The combined limit for **Open chat** is 128 MiB. Parsing requires additional memory. For larger datasets, import into the [desktop library](desktop.en.md) and choose a date range or export a shorter period.
 
 **Close file** returns to the demo. Reloading the page or replacing the file also clears the current archive from the app. The original file and any downloaded reports stay on your device. The app remembers language and theme preferences.
 
@@ -34,7 +36,37 @@ Choose **Open chat** or drop your JSON on the local dashboard. On mobile, use th
 | Where did a word or emoji appear? | In **Words & media**, click a term or an emoji from the message text. That section also shows received reactions and the messages with the most reactions. |
 | How did activity change? | Select at least two calendar days, open **Compare** and set **Second period begins**. The last column shows the second period minus the first. Use **Per day** for periods of different lengths. |
 
-Filters combine and stay active across local views. Both dates are included. The 7, 30 and 90-day shortcuts count back from the last message in the chat. Remove an individual condition with its close button or use **Reset filters** to return to the entire chat.
+Overview, ranking, conversation and word statistics share filters. Other views have their own controls. Both dates are included. The 7, 30 and 90-day shortcuts count back from the last message in the chat. Remove an individual condition with its close button or use **Reset filters** to return to the entire chat.
+
+## Find a moment
+
+- **Participants → Two people** compares two authors, even in a group. Explore conversation starts, explicit replies, questions, greetings and voice duration. In a group, these figures describe how the two authors participated in the shared chat.
+- **Participants → Reply map** draws arrows from the author of a reply to the author of the original. Select a participant, move through the months or click a row to see the first reply. Merely posting consecutive messages creates no link.
+- **Memories → Calendar** shows the first message, photo and voice note, the first uninterrupted week, and the return after the longest break. Use **Surprise me** or open a date. Bookmark a message to add it to your book.
+- **Memories → Phrases** tracks expressions, their earliest surviving use and who picked them up. Look for words used by one author, sudden spikes, phrases that faded or returned, or type a nickname. The first occurrence in a partial export may be later than the actual first use.
+
+## Make a book or a recap
+
+In **Memories → Book**, enter a title and dedication, pick a color and open a chapter to review its quotes. Bookmark your own selections. Include up to 18 photos from disk or from a linked export folder. Preview each page before saving. PDF preserves the print layout. The standalone HTML edition has selectable text and adjusts for a phone.
+
+Drafts and bookmarks stay in memory while the archive is open. Download the finished book before closing, locking or replacing the archive. It may include names, quotations and photographs.
+
+In **Recap → Stories**, select one year or all time. Use the arrows or swipe to move between cards. By default, the slides only show the period and metrics. Names, words and quotes are optional. **Awards** contains the recipients' names. Awards can be tied and some are omitted when the sample is too small.
+
+Save a PNG, a ZIP of cards, or an interactive HTML album. Video recording is available as MP4 or WebM in browsers with a supported encoder. Keep the window visible until recording finishes. Review the exported file before sharing it.
+
+## Host a quiz
+
+In **Games**, set the number of players, question count and time limit. Try the mixed deck or pick one of the eight modes. Guess an author, ending, date, next line, reaction, vocabulary or first use of a word, or distinguish real lines from altered ones.
+
+Exclude authors and words before playing with friends. The default filter removes many links, contact details and long numbers but cannot recognize all personal information. Use **Review questions** before sharing the screen. Pass the device between turns. Short or repetitive chats may yield fewer questions than requested.
+
+## Search several chats
+
+1. Load several files or a full account export. In **All chats**, check the profile used to calculate your contacts. Move through the months and compare conversations. **Resumed** shows gaps of 30 days or more in direct chats.
+2. In **Search chats**, ask “Where did we meet in October?” or “Find a link to a poster”. Local matching uses terms, related expressions, dates and link references. Use **Exact phrase** for literal matching. Filter by chat, sender, message type or dates.
+3. Select a result to read the surrounding conversation. For retrieval by meaning, use the [desktop library](desktop.en.md).
+4. **Messages → Voice notes** searches existing transcripts. Choose the export folder with the original audio files to play them. The desktop library can create new transcripts and export timed subtitles.
 
 ## Understand the numbers
 

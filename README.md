@@ -1,10 +1,18 @@
 # Chat Analyzer
 
-Explore Telegram Desktop exports in your browser. Select a spike on the timeline to read that conversation, see who started it, or compare activity before and after a date.
+Explore a Telegram conversation, find where a running joke began and turn a year of messages into a book or a short video. Try the fictional demo before opening an export.
 
 [Руководство на русском](docs/user-guide.ru.md) · [Getting started](docs/getting-started.en.md) · [User guide](docs/user-guide.en.md) · [Architecture](docs/architecture.en.md)
 
 ![Chat Analyzer overview showing a fictional group, message timeline, participants and hourly activity](docs/assets/dashboard-overview.png)
+
+## Choose a version
+
+| Goal | Where to start |
+| --- | --- |
+| Explore a chat without installing anything | [Offline HTML](#start-with-the-offline-app) · Up to 128 MiB across files |
+| Keep a large archive, transcribe voice notes or search by meaning | [Desktop library](docs/desktop.en.md) · [Инструкция на русском](docs/desktop.ru.md) · Windows x64, Apple Silicon and Ubuntu x64 |
+| Run a shared report history with custom time zones and NLP | [Self-hosted reports](#self-hosted-reports) · Requires an explicit upload |
 
 ## Start with the offline app
 
@@ -23,9 +31,9 @@ The app is a single file at `apps/web/dist-offline/index.html`. Move or rename i
 
 1. In **Telegram Desktop**, open a chat and choose **Export chat history** in its menu.
 2. Select **JSON**. You can skip downloading the media files.
-3. Drop the JSON on the dashboard. A full account export with `chats.list` lets you switch conversations from the top bar.
+3. Drop one or more JSON files on the dashboard. A full account export with `chats.list` lets you switch conversations from the top bar.
 
-Local mode reads up to **128 MiB** into memory. Large exports can require much more RAM than their size on disk. The app keeps the loaded chat in the tab until reload, replacement or closing the file. Language and theme preferences persist.
+**Open chat** reads up to **128 MiB** into memory. Large exports can require much more RAM than their size on disk. The app keeps the loaded chat in the tab until reload, replacement or closing the file. Language and theme preferences persist.
 
 ## Explore the chat
 
@@ -37,6 +45,23 @@ Local mode reads up to **128 MiB** into memory. Large exports can require much m
 | What changed after a particular date? | In **Compare**, split the selected range and check daily averages as well as totals. |
 | Where did that phrase come up? | Press `/`, search for the phrase, narrow by author or media type, or select a frequent word. |
 | What can I share? | Export a PNG without chat titles, names or message text. CSV, JSON and printouts can contain identifying data. |
+
+## Revisit the conversations
+
+- **Memories** opens a calendar of firsts, long breaks and random days. Find the first use of a phrase, see who picked it up and save favorite lines in an illustrated book.
+- **Participants** lets you select two people or follow the reply map month by month. Click through to the source messages.
+- **Recap** turns the selected year into stories, cards, awards and a video where supported. Review quotes and names before sharing.
+- **Quiz** builds questions from the chat. Review the deck and take turns on the same device.
+- **All chats** compares conversations, traces contact activity and searches across files. For larger imports, use the [encrypted library](docs/desktop.en.md). Optional speech and search models run locally.
+
+<details>
+<summary>Calendar, reply map and recap</summary>
+
+![Calendar and milestones](docs/assets/calendar.png)
+![Connections from explicit replies](docs/assets/reply-map.png)
+![Story preview and export](docs/assets/recap.png)
+
+</details>
 
 <details>
 <summary>Activity and participant views</summary>
@@ -61,6 +86,8 @@ Open [localhost:8080](http://localhost:8080), then choose **Server reports** to 
 The two modes use different clock, session and reply rules. See [metric definitions](docs/architecture.en.md) before comparing their numbers.
 
 ## Development
+
+[Build and test the desktop app](docs/build-desktop.en.md) · [Desktop artifacts](https://github.com/IWKMS99/chat_analyzer_project/actions/workflows/desktop.yml)
 
 - `pnpm web:dev` starts the local Vite app. The optional API runs on port 8000.
 - `pnpm web:smoke` runs the web unit tests. See [Contributing](CONTRIBUTING.md) for the browser check and Python tests.

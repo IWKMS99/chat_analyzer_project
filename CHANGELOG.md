@@ -9,6 +9,10 @@ and this project adheres to Semantic Versioning.
 
 ### Added
 
+- Desktop apps with encrypted libraries, incremental imports, optional semantic search and timestamped local voice transcription.
+- Multi-chat timelines and search, a calendar, phrase histories, two-person comparisons, animated reply maps, quizzes and awards.
+- Stories, video, editable photo books and standalone HTML exports. Browser tests now cover Chromium, WebKit and Firefox.
+
 - A standalone offline HTML build with a local Web Worker, Telegram account chat picker,
   message search, participant filters, period comparisons and a weekday-by-hour heatmap.
 - PNG summaries without names or message text, filtered CSV and JSON exports, and print styles.

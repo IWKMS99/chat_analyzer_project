@@ -2,6 +2,8 @@
 
 **Already have a standalone Chat Analyzer HTML file?** Open it in a browser. The first chat is fictional and marked **Demo**. Click **Open chat** and choose `result.json` from Telegram Desktop. The [user guide](user-guide.en.md) explains how to export your chat and read the results.
 
+For a persistent library, incremental imports, voice transcription and semantic search, see the [desktop guide](desktop.en.md). Native builds are available for Windows x64, Apple Silicon Macs and Linux x64.
+
 Run the commands below from the repository root. Use Node.js 22.12 or newer and pnpm 10.30.3 for the web build.
 
 ## Build a single offline file
