@@ -2,7 +2,28 @@ import { useState, useEffect } from "react";
 import type { Locale } from "../../i18n/model";
 export const desktop = import.meta.env.MODE === "desktop";
 export const offline = desktop || import.meta.env.MODE === "offline";
-export const pages = ["overview", "activity", "people", "language", "messages", "compare", "server"] as const;
+export const pages = [
+  "overview",
+  "activity",
+  "people",
+  "language",
+  "messages",
+  "compare",
+  "duet",
+  "network",
+  "voice",
+  "memories",
+  "phrases",
+  "book",
+  "recap",
+  "awards",
+  "quiz",
+  "account",
+  "across",
+  "rooms",
+  "library",
+  "server",
+] as const;
 export type Page = (typeof pages)[number];
 
 export function preference(key: string, value?: string) {
@@ -20,7 +41,7 @@ function read() {
   const hash = location.hash.slice(1) as Page;
   const page: Page = analysisId
     ? "server"
-    : pages.includes(hash) && !(offline && hash === "server")
+    : pages.includes(hash) && !(offline && hash === "server") && (desktop || hash !== "library")
       ? hash
       : "overview";
   return {

@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import "./styles.css";
 import "./workspace.css";
+import "./features/studio/studio.css";
+import "./features/studio/editions.css";
+import "./features/studio/narrow.css";
 
 const runtimeApiBaseUrl = (globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string })
   .__CHAT_ANALYZER_API_BASE_URL__;

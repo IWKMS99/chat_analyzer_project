@@ -1,5 +1,6 @@
+import { runStudy, type StudyRequest, type StudyResult } from "../studio/study";
 import { buildReport, matches } from "./metrics";
-import { type Chat, type Message, ImportError, readExport } from "./parser";
+import { type Chat, type Message, ImportError, readExport, MAX_LOCAL_BYTES } from "./parser";
 
 export { MAX_LOCAL_BYTES } from "./parser";
 export const MAX_PAGE_SIZE = 500;
@@ -39,6 +40,8 @@ export interface Row {
   kind: Kind;
   reactions: number;
   reply?: string;
+  seconds?: number;
+  transcript?: string;
 }
 
 export interface ChatInfo {
@@ -47,6 +50,7 @@ export interface ChatInfo {
 }
 
 export interface Info {
+  owner?: string;
   chats: ChatInfo[];
   index: number;
   people: Pick<Person, "id" | "name">[];
@@ -79,7 +83,8 @@ export interface Report {
 }
 
 export type Request = { seq: number } & (
-  | { type: "load"; file: File }
+  | { type: "load"; file: File; extra?: File[] }
+  | { type: "study"; request: StudyRequest }
   | { type: "select"; index: number }
   | { type: "report"; filters: Filters }
   | { type: "search"; filters: Filters; offset: number; limit: number; oldest: boolean }
@@ -87,6 +92,7 @@ export type Request = { seq: number } & (
 
 export type Response = { seq: number } & (
   | { type: "info"; info: Info }
+  | { type: "study"; result: StudyResult }
   | { type: "report"; report: Report }
   | { type: "search"; total: number; rows: Row[] }
   | { type: "error"; code: ImportError["code"] | "unexpected" }
@@ -113,6 +119,7 @@ class Selection {
     this.info = {
       chats: chats.map((item) => ({ name: item.name, count: item.messages.length })),
       index,
+      owner: chat.owner,
       people: Array.from(names, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
       from: day(messages[0].time),
       to: day(messages[messages.length - 1].time),
@@ -129,8 +136,8 @@ class Selection {
     return this.cached.rows;
   }
 
-  private row = ({ id, person, time, text, kind, reactions, replyId }: Message): Row => {
-    const result: Row = { id, person, time, text, kind, reactions };
+  private row = ({ id, person, time, text, kind, reactions, replyId, seconds, transcript }: Message): Row => {
+    const result: Row = { id, person, time, text, kind, reactions, seconds, transcript };
     const target = replyId && this.byId.get(replyId);
     if (target) {
       result.reply = target.text.trim().slice(0, 160) || this.chat.names.get(target.person);
@@ -164,6 +171,14 @@ export class LocalEngine {
     try {
       if (request.type === "load" || request.type === "select") {
         const chats = request.type === "load" ? await readExport(request.file) : this.chats;
+        if (request.type === "load" && request.extra?.length) {
+          let bytes = request.file.size;
+          for (const file of request.extra) {
+            bytes += file.size;
+            if (bytes > MAX_LOCAL_BYTES) throw new ImportError("too_large");
+            chats.push(...(await readExport(file)));
+          }
+        }
         const index =
           request.type === "select" ? request.index : chats.findIndex((chat) => chat.messages.length);
         // Keep the previous chat on any load or selection error.
@@ -172,6 +187,12 @@ export class LocalEngine {
         return { seq, type: "info", info: this.selection.info };
       }
       if (!this.selection) throw new ImportError("empty");
+      if (request.type === "study")
+        return {
+          seq,
+          type: "study",
+          result: runStudy(request.request, this.chats, this.selection.info.index),
+        };
       return this.selection.query(request);
     } catch (error) {
       // JSON parser errors may contain excerpts from the private conversation.

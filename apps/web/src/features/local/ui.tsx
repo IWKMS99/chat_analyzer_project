@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useId, useEffect, useRef, type ReactNode } from "react";
 import { X, ArrowRight } from "lucide-react";
 import { useI18n } from "../i18n/useI18n";
 import type { Kind } from "./engine";
@@ -52,11 +52,14 @@ export function Dialog({
   title,
   children,
   onClose,
+  className = "",
 }: {
+  className?: string;
   title: string;
   children: ReactNode;
   onClose: () => void;
 }) {
+  const uid = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const { L } = useI18n();
   useEffect(() => {
@@ -66,9 +69,9 @@ export function Dialog({
   }, []);
   return (
     <dialog
-      className="popup"
+      className={"popup " + className}
       ref={dialog}
-      aria-labelledby="dialog-title"
+      aria-labelledby={uid}
       onCancel={onClose}
       onClick={(e) => {
         if (e.target === dialog.current) onClose();
@@ -76,7 +79,7 @@ export function Dialog({
     >
       <div className="popup-inner">
         <header>
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={uid}>{title}</h2>
           <button className="icon-button" aria-label={L("Закрыть", "Close")} onClick={onClose}>
             <X />
           </button>

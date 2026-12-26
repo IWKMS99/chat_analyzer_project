@@ -36,7 +36,7 @@ export function ArchiveDialog({
   loading,
 }: {
   selection?: Selection;
-  open: (file?: File, index?: number) => void;
+  open: (file?: File, index?: number, extra?: File[]) => void;
   onClose: () => void;
   picker: boolean;
   loading: boolean;
@@ -91,11 +91,12 @@ export function ArchiveDialog({
       <input
         ref={fileInput}
         type="file"
+        multiple
         accept=".json,application/json"
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) open(f);
+          if (f) open(f, undefined, Array.from(e.target.files || []).slice(1));
         }}
       />
       <button
@@ -112,12 +113,12 @@ export function ArchiveDialog({
           e.stopPropagation();
           e.preventDefault();
           const f = e.dataTransfer.files[0];
-          if (f) open(f);
+          if (f) open(f, undefined, Array.from(e.dataTransfer.files).slice(1));
         }}
       >
         <FileUp size={28} />
         <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
-        <span>{L("Один чат или весь экспорт до 128 МиБ", "One chat or a full export up to 128 MiB")}</span>
+        <span>{L("Один или несколько JSON, всего до 128 МиБ", "One or more JSON files, 128 MiB total")}</span>
       </button>
       <p className="privacy-note">
         <ShieldCheck />

@@ -1,0 +1,130 @@
+.unlock,
+.empty-library {
+  max-width: 510px;
+  margin: 7vh auto 0;
+  padding: 36px;
+  display: grid;
+  gap: 18px;
+}
+.unlock h1,
+.empty-library h2 {
+  font-size: 26px;
+}
+.unlock p,
+.empty-library p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.unlock > svg,
+.empty-library > svg {
+  color: var(--accent);
+}
+.unlock form {
+  display: grid;
+  gap: 14px;
+}
+.unlock form > .btn {
+  width: 100%;
+  min-height: 42px;
+}
+.unlock .note {
+  font-size: 13px;
+}
+.vault-notice {
+  margin-bottom: 18px;
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.stored-list > div,
+.model-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+}
+.stored-label,
+.model-row > div {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.stored-label:hover {
+  color: var(--accent);
+}
+.stored-label small {
+  display: block;
+  margin-top: 6px;
+}
+.model-row {
+  margin-top: 12px;
+}
+.model-row p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.model-row .ready {
+  display: flex;
+  gap: 6px;
+  color: var(--accent);
+  align-items: center;
+}
+.vault .date-fields {
+  margin-top: 22px;
+}
+.vault .voice-tools h2 {
+  margin-bottom: 12px;
+}
+.vault .stack > .panel h2 {
+  margin-bottom: 12px;
+}
+.library-photo {
+  max-height: 65vh;
+  max-width: 100%;
+  display: block;
+  margin-inline: auto;
+}
+.seek {
+  display: flex;
+  align-items: start;
+  gap: 16px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.seek time {
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+.transcript-lines {
+  max-height: 36dvh;
+  overflow: auto;
+}
+.transcript-lines button {
+  flex: none;
+}
+.busy-pane > div > header button {
+  display: none;
+}
+@media (max-width: 850px) {
+  .stored-list > div,
+  .model-row {
+    flex-wrap: wrap;
+  }
+  .model-row > div {
+    min-width: 100%;
+  }
+  .vault .heading {
+    display: flex;
+    align-items: center;
+  }
+  .stored-label {
+    min-width: 40%;
+  }
+  .stored-list > div {
+    gap: 9px;
+  }
+}

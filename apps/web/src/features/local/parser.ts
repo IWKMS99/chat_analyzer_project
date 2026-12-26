@@ -13,6 +13,8 @@ export interface Message extends Omit<Row, "reply"> {
   replyId?: string;
   breakdown?: { label: string; count: number }[];
   starts: boolean;
+  links?: string[];
+  path?: string;
 }
 
 export interface Chat {
@@ -20,6 +22,9 @@ export interface Chat {
   names: Map<string, string>;
   messages: Message[];
   skipped: number;
+  owner?: string;
+  identity?: string;
+  mode?: string;
 }
 
 type Dict = Record<string, unknown>;
@@ -137,7 +142,21 @@ function parseChat(name: string, entries: unknown[]): Chat {
     const reply = object(item.reply_to) ? item.reply_to : {};
     const replyId = id(item.reply_to_message_id ?? reply.message_id ?? reply.reply_to_message_id);
     const breakdown = reactionCounts(item.reactions);
+    const duration = item.duration_seconds;
+    const file = label(kind === "photo" ? item.photo : item.file);
+    const links = (
+      Array.isArray(item.text) ? item.text : Array.isArray(item.text_entities) ? item.text_entities : []
+    ).flatMap((p) => (object(p) && label(p.href) ? [label(p.href)] : []));
+    if (Array.isArray(item.links)) for (const link of item.links) if (label(link)) links.push(label(link));
+    const transcript = label(item.transcription) || label(item.transcript);
+    const extra: Partial<Message> = {};
+    if (links.length) extra.links = links;
+    if (file && !file.startsWith("(")) extra.path = file.split("\\").join("/");
+    if (transcript) extra.transcript = transcript;
+    if (typeof duration === "number" && Number.isFinite(duration) && duration >= 0 && duration <= 864000)
+      extra.seconds = duration;
     messages.push({
+      ...extra,
       id: messageId,
       time,
       person,
@@ -169,10 +188,16 @@ export async function readExport(file: File): Promise<Chat[]> {
   const entries = object(data.chats) ? data.chats.list : [data];
   if (!Array.isArray(entries)) throw new ImportError("schema");
   const result: Chat[] = [];
+  const account = object(data.personal_information) && id(data.personal_information.user_id);
+  const owner = account ? (/^\d+$/.test(account) ? "user" + account : account) : undefined;
   for (const item of entries as unknown[]) {
     if (!object(item) || !Array.isArray(item.messages)) continue;
     const fallback = entries.length === 1 ? file.name.replace(/\.json$/i, "") : `#${result.length + 1}`;
-    result.push(parseChat(label(item.name) || fallback, item.messages));
+    const chat = parseChat(label(item.name) || fallback, item.messages);
+    chat.owner = owner;
+    chat.mode = label(item.type);
+    if (id(item.id)) chat.identity = [chat.mode, id(item.id)].join("/");
+    result.push(chat);
   }
   if (entries.length && !result.length) throw new ImportError("schema");
   if (!result.some((chat) => chat.messages.length)) throw new ImportError("empty");

@@ -6,12 +6,6 @@ import {
   Sun,
   Moon,
   Search,
-  LayoutDashboard,
-  Users,
-  ChartNoAxesCombined,
-  WholeWord,
-  MessageCircleMore,
-  Columns2,
   CircleHelp,
   ChevronDown,
   Server,
@@ -19,10 +13,11 @@ import {
   Languages,
   Upload,
   Send,
+  LockKeyhole,
 } from "lucide-react";
 import mark from "./mark.svg?inline";
 import { I18nProvider, useI18n } from "./features/i18n/useI18n";
-import { useUrlState, offline, preference, type Page } from "./features/app/hooks/useUrlState";
+import { useUrlState, offline, desktop, preference } from "./features/app/hooks/useUrlState";
 import { useArchive } from "./features/local/useArchive";
 import { Dashboard } from "./features/local/Dashboard";
 import { ArchiveDialog, HelpDialog } from "./features/local/ArchiveDialog";
@@ -31,15 +26,11 @@ import { Dialog } from "./features/local/ui";
 const ServerWorkspace = offline
   ? null
   : lazy(() => import("./features/analyses/ServerWorkspace").then((m) => ({ default: m.ServerWorkspace })));
-const icons = {
-  overview: LayoutDashboard,
-  activity: ChartNoAxesCombined,
-  people: Users,
-  language: WholeWord,
-  messages: MessageCircleMore,
-  compare: Columns2,
-  server: Server,
-};
+import { StudioProvider } from "./features/studio/session";
+import { StudioPage } from "./features/studio/StudioPage";
+import { groupFor, icons, useSections, type Group } from "./features/studio/navigation";
+import { useLibraryGuard } from "./features/library/useLibraryGuard";
+const DesktopLibrary = desktop ? lazy(() => import("./features/library/Library")) : null;
 function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> }) {
   const { page, go, analysisId, setAnalysisId } = navigation;
   const { locale, setLocale, L } = useI18n();
@@ -47,24 +38,26 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
   const [dialog, show] = useState<"open" | "help" | "chats" | "clear" | "menu" | null>(null);
   const [drag, dragging] = useState(false);
   const server = page === "server";
-  const archive = useArchive(server);
+  const library = page === "library";
+  const archive = useArchive(server || library);
   const { selection, load, loading, error, fatal } = archive;
   const info = selection?.info;
   const chat = info?.chats[info.index];
-  const titles = {
-    overview: L("Обзор", "Overview"),
-    activity: L("Активность", "Activity"),
-    people: L("Участники", "Participants"),
-    language: L("Слова и медиа", "Words & media"),
-    messages: L("Сообщения", "Messages"),
-    compare: L("Сравнение", "Compare"),
-    server: L("Серверные отчёты", "Server reports"),
-  };
+  const { labels: titles } = useSections();
+  const group = groupFor(page);
+  const common = ["overview", "activity", "people", "language", "compare", "messages"].includes(page);
   const close = () => show(null);
-  function open(file?: File, index?: number) {
+  const guard = useLibraryGuard(() => {
+    close();
+    if (selection?.library || loading) {
+      archive.reset();
+      go("library");
+    }
+  });
+  function open(file?: File, index?: number, extra?: File[], fromLibrary = false) {
     close();
     go("overview");
-    load(file, index);
+    load(file, index, extra, fromLibrary);
   }
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -79,7 +72,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
         (e.target as Element)?.closest("input,select,textarea,[contenteditable]")
       )
         return;
-      if (e.key === "/" && !server) {
+      if (e.key === "/" && !server && !library) {
         e.preventDefault();
         go("messages");
         requestAnimationFrame(() => document.getElementById("message-search")?.focus());
@@ -88,12 +81,12 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [navigation]);
-  const entry = (id: Page) => {
+  const entry = (id: Group) => {
     const Icon = icons[id];
     return (
       <button
         key={id}
-        aria-current={page === id ? "page" : undefined}
+        aria-current={group === id ? "page" : undefined}
         onClick={() => {
           close();
           go(id);
@@ -136,11 +129,17 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
         {importLabel}
       </button>
       <nav aria-label={L("Разделы", "Workspace")}>
-        <p>{L("Аналитика", "Analytics")}</p>
-        {(["overview", "activity", "people", "language"] as Page[]).map(entry)}
-        <p>{L("Инструменты", "Tools")}</p>
+        <div className="nav-gap" />
+        {entry("overview")}
+        {entry("people")}
         {entry("messages")}
-        {entry("compare")}
+        <hr />
+        {entry("memories")}
+        {entry("recap")}
+        {entry("quiz")}
+        <hr />
+        {entry("account")}
+        {desktop && entry("library")}
         {!offline && entry("server")}
       </nav>
       <div className="side-bottom">
@@ -183,7 +182,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
         e.preventDefault();
         dragging(false);
         const file = e.dataTransfer.files[0];
-        if (file && !loading) open(file);
+        if (file && !loading) open(file, undefined, Array.from(e.dataTransfer.files).slice(1));
       }}
     >
       <aside className="sidebar">
@@ -202,14 +201,17 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           >
             <Menu />
           </button>
-          <button className="scope" onClick={() => (server ? go("server") : show("chats"))}>
+          <button
+            className="scope"
+            onClick={() => (server ? go("server") : library ? go("library") : show("chats"))}
+          >
             {server ? <Server /> : <Send />}
-            <span>{server ? titles.server : chat?.name || "Chat Analyzer"}</span>
-            {!server && selection?.demo && <small>{L("Демо", "Demo")}</small>}
-            {!server && <ChevronDown size={16} />}
+            <span>{server ? titles.server : library ? titles.library : chat?.name || "Chat Analyzer"}</span>
+            {!server && !library && selection?.demo && <small>{L("Демо", "Demo")}</small>}
+            {!server && !library && <ChevronDown size={16} />}
           </button>
           <div className="top-tools">
-            {!server && (
+            {!server && !library && (
               <button
                 className="quick-search"
                 aria-label={L("Найти сообщение", "Search messages")}
@@ -223,6 +225,16 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                 <kbd>/</kbd>
               </button>
             )}
+            {desktop && guard.state === "open" && !library && (
+              <button
+                className="icon-button"
+                aria-label={L("Заблокировать библиотеку", "Lock library")}
+                title={L("Заблокировать библиотеку", "Lock library")}
+                onClick={guard.lock}
+              >
+                <LockKeyhole />
+              </button>
+            )}
             <div className="desktop-tools">{tools}</div>
             <button
               className="icon-button menu-control"
@@ -234,7 +246,18 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           </div>
         </header>
         <main className="canvas">
-          {server && ServerWorkspace ? (
+          {library && DesktopLibrary ? (
+            <Suspense fallback={<p role="status">…</p>}>
+              {guard.state === "locking" ? (
+                <p role="status">{L("Блокируем библиотеку…", "Locking library…")}</p>
+              ) : (
+                <DesktopLibrary
+                  open={(file) => open(file, undefined, undefined, true)}
+                  lockVault={guard.lock}
+                />
+              )}
+            </Suspense>
+          ) : server && ServerWorkspace ? (
             <Suspense fallback={<p role="status">{L("Открываем отчёты…", "Loading reports…")}</p>}>
               <ServerWorkspace analysisId={analysisId} setAnalysisId={setAnalysisId} />
             </Suspense>
@@ -298,14 +321,19 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                 </div>
               ) : (
                 selection && (
-                  <Dashboard
-                    key={selection.key}
-                    archive={archive}
-                    selection={selection}
-                    page={page}
-                    title={titles[page]}
-                    go={go}
-                  />
+                  <StudioProvider archive={archive} selection={selection} go={go} key={selection.key}>
+                    {common ? (
+                      <Dashboard
+                        archive={archive}
+                        selection={selection}
+                        page={page}
+                        title={titles[group]}
+                        go={go}
+                      />
+                    ) : (
+                      <StudioPage page={page} />
+                    )}
+                  </StudioProvider>
                 )
               )}
             </>
@@ -338,7 +366,14 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
               "Only the demo will remain. Reopen your file to see this chat again.",
             )}
           </p>
-          <button className="btn primary" onClick={() => open()}>
+          <button
+            className="btn primary"
+            onClick={() => {
+              close();
+              archive.reset();
+              go("overview");
+            }}
+          >
             {L("Закрыть файл", "Close file")}
           </button>
         </Dialog>

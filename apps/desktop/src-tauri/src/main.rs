@@ -30,6 +30,13 @@ impl Engine {
     fn start(&self, app: &AppHandle) -> Result<Worker, String> {
         let resources = app.path().resource_dir().map_err(|_| "resources")?;
         let directory = app.path().app_local_data_dir().map_err(|_| "storage")?;
+        // A portable copy is opt-in. Installed copies keep using the per-user data directory.
+        #[cfg(target_os = "windows")]
+        let directory = if resources.join("portable.txt").is_file() {
+            resources.join("data")
+        } else {
+            directory
+        };
         let binary = resources
             .join("engine")
             .join(format!("chat-library{}", std::env::consts::EXE_SUFFIX));
@@ -125,7 +132,7 @@ async fn library(
             let folder = rfd::AsyncFileDialog::new().pick_folder().await;
             selected_path(&mut request, folder.map(|f| f.path().to_owned()))?;
         }
-        "status" | "lock" | "unlock" | "remove" | "page" | "overview" | "search" | "index"
+        "status" | "active" | "lock" | "unlock" | "remove" | "page" | "overview" | "search" | "index"
         | "speech" | "media" | "context" | "install" => (),
         _ => return Err("operation".into()),
     }

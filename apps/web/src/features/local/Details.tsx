@@ -1,3 +1,4 @@
+import { LineActions } from "../studio/session";
 import { useState, useMemo, useEffect } from "react";
 import { ArrowRight, ArrowDown, ArrowUp, Search, Heart, ChevronDown, X } from "lucide-react";
 import { useSearch, type Archive } from "./useArchive";
@@ -323,6 +324,7 @@ function MessagesList({ rows, info }: { rows: Row[]; info: Info }) {
               <time>
                 {date(m.time, true)} · {pad(clock.getUTCHours())}:{pad(clock.getUTCMinutes())}
               </time>
+              <LineActions id={m.id} />
             </header>
             {m.reply && <blockquote>{m.reply}</blockquote>}
             <p dir="auto">
@@ -340,7 +342,7 @@ function MessagesList({ rows, info }: { rows: Row[]; info: Info }) {
                   }{" "}
                 </small>
               )}
-              {m.text}
+              {m.text || m.transcript}
             </p>
             {m.reactions > 0 && (
               <footer>

@@ -8,7 +8,7 @@ const hour = (time: number) => ((Math.floor(time / 3_600_000) % 24) + 24) % 24;
 // Word totals include short/function words. The ranking excludes common
 // Russian and English function words and long identifiers. Never split links
 // into spurious terms like "https", "com" or a URL's query parameters.
-const STOP_WORDS = new Set(
+export const STOP_WORDS = new Set(
   (
     "и а но или что чтобы как так тут это этот эта эти его её ее их нас мне меня тебе тебя " +
     "уже для тоже есть если вот ещё еще про при быть было был была где когда там кто чего " +
@@ -18,13 +18,13 @@ const STOP_WORDS = new Set(
   ).split(" "),
 );
 const WORD = /\p{L}[\p{L}\p{M}\p{Nd}]*(?:[-'’]\p{L}[\p{L}\p{M}\p{Nd}]*)*/gu;
-const URL = /(?:https?:\/\/|www\.|t\.me\/)\S+/giu;
+export const URL = /(?:https?:\/\/|www\.|t\.me\/)\S+/giu;
 // Emoji sequences can span several code points (flags, keycaps, skin tones,
 // family groups, etc.). Count one complete sequence per occurrence.
-const EMOJI =
+export const EMOJI =
   /\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*(?:[\u{E0020}-\u{E007E}]+\u{E007F})?/gu;
 
-function tokens(text: string) {
+export function tokens(text: string) {
   return text.replace(URL, " ").toLowerCase().matchAll(WORD);
 }
 
@@ -46,13 +46,13 @@ export function matches(filters: Filters) {
     (!kind || row.kind === kind) &&
     (day === undefined || weekday(row.time) === day) &&
     (clock === undefined || hour(row.time) === clock) &&
-    (!query || row.text.toLowerCase().includes(query)) &&
+    (!query || row.text.toLowerCase().includes(query) || !!row.transcript?.toLowerCase().includes(query)) &&
     (!word || containsWord(row.text, word)) &&
     (!filters.withWords || filters.withWords.every((w) => containsWord(row.text, w))) &&
     (!filters.emoji || row.text.match(EMOJI)?.includes(filters.emoji) === true);
 }
 
-function medianSeconds(values: number[]) {
+export function medianSeconds(values: number[]) {
   if (!values.length) return null;
   values.sort((a, b) => a - b);
   const left = Math.floor((values.length - 1) / 2);
@@ -61,7 +61,7 @@ function medianSeconds(values: number[]) {
 }
 
 // Keep only the head of long rankings, preserving source order for ties.
-function top<T extends { count: number }>(items: Iterable<T>, size: number): T[] {
+export function top<T extends { count: number }>(items: Iterable<T>, size: number): T[] {
   const leaders: T[] = [];
   for (const item of items) {
     if (leaders.length === size && item.count <= leaders[size - 1].count) continue;

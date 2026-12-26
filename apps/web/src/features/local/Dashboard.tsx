@@ -1,3 +1,4 @@
+import { Subnav } from "../studio/navigation";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -312,6 +313,7 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
           </button>
         </div>
       </div>
+      <Subnav page={page} go={go} />
       {filtered && (
         <div className="tags">
           {tags.map(([key, value]) => (

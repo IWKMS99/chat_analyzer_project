@@ -1,0 +1,417 @@
+/* The gallery has one output, with its actions and contents on the facing page. */
+.book-layout,
+.recap-layout {
+  grid-template-columns: minmax(0, 1.16fr) minmax(360px, 1fr);
+  max-width: 1160px;
+  margin-inline: auto;
+}
+.book-preview,
+.story-player {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 79px;
+  padding: 20px 0 14px;
+  background: var(--soft);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.book-preview canvas {
+  display: block;
+  max-width: 90%;
+  max-height: 67vh;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1240/1754;
+}
+.sheet-controls,
+.player-controls {
+  color: var(--muted);
+  font-size: 13px;
+}
+.player-controls span,
+.sheet-controls span {
+  min-width: 55px;
+  text-align: center;
+}
+.book-controls > label {
+  margin-top: 14px;
+}
+.book-controls .field,
+.form-label .field {
+  width: 100%;
+}
+.book-controls textarea {
+  resize: vertical;
+}
+.cover-colors {
+  margin-top: 12px;
+}
+.cover-colors button {
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.toc {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  border-top: 1px solid var(--rule);
+  padding-block: 8px;
+}
+.toc > input {
+  margin-top: 4px;
+}
+.toc details {
+  flex: 1;
+  min-width: 0;
+}
+.toc summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  min-height: 24px;
+}
+.toc summary span {
+  color: var(--muted);
+  float: right;
+}
+.toc label {
+  display: flex;
+  gap: 10px;
+  line-height: 1.6;
+  font-size: 13px;
+  padding: 8px 0;
+  align-items: baseline;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.toc label input {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.toc .field {
+  width: 100%;
+  margin: 8px 0;
+}
+.book-files {
+  margin-top: 16px;
+}
+.book-files label {
+  position: relative;
+  overflow: hidden;
+}
+.book-files input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.book-files label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.remove-photo {
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.book-controls > .primary,
+.game-setup > .primary {
+  width: 100%;
+  margin-top: 16px;
+  min-height: 42px;
+}
+.story-frame,
+.film-strip {
+  width: min(90%, 33dvh);
+  min-width: min(225px, 90%);
+  max-width: 365px;
+}
+.story-frame {
+  display: block;
+  overflow: hidden;
+  cursor: pointer;
+  border-radius: 9px;
+  touch-action: pan-y;
+}
+.story-frame canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9/16;
+  display: block;
+}
+.film-strip {
+  display: flex;
+  gap: 4px;
+  height: 3px;
+}
+.film-strip i {
+  height: 100%;
+  display: block;
+  background: var(--ui);
+  flex: 1;
+  border-radius: 2px;
+}
+.film-strip i i {
+  background: var(--accent);
+}
+.popup.story-dialog {
+  margin: 0;
+  min-width: 100%;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  background: var(--ground);
+}
+.story-dialog .popup-inner {
+  min-height: 100dvh;
+  padding-block: 8px;
+  gap: 2px;
+  grid-template-rows: auto 1fr;
+}
+.story-dialog .popup-inner > header {
+  min-height: 42px;
+}
+.story-dialog .popup-inner > header h2 {
+  font-size: 16px;
+}
+.large-player {
+  border: 0;
+  background: none;
+  position: static;
+  padding: 0;
+}
+.large-player .story-frame,
+.large-player .film-strip {
+  width: min(100%, calc((100dvh - 132px) * 0.5625));
+  max-width: none;
+  min-width: 0;
+}
+.slide-list {
+  margin: 18px -8px 8px;
+}
+.slide-list button {
+  min-height: 41px;
+}
+.slide-list span {
+  flex: none;
+  max-width: 58%;
+}
+.slide-list b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recap-actions {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.recap-settings > .privacy-note {
+  margin-top: 15px;
+}
+.recap-settings .explain {
+  margin-top: 2px;
+}
+.export-options {
+  display: grid;
+  gap: 4px;
+}
+.export-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+  min-height: 48px;
+  padding: 8px;
+  text-align: left;
+}
+.export-options button:hover {
+  background: var(--soft);
+}
+.export-options small {
+  margin-left: auto;
+}
+.game-layout {
+  grid-template-columns: minmax(290px, 0.92fr) minmax(0, 1.25fr);
+  max-width: 1090px;
+}
+.mode-list {
+  gap: 3px;
+  margin-inline: -6px;
+}
+.game-setup {
+  display: flex;
+  gap: 18px;
+  flex-direction: column;
+}
+.game-setup > .privacy-note {
+  margin: 0;
+}
+.game-setup > .primary {
+  margin-top: auto;
+}
+.game-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.game-fields label {
+  flex: 1 0 100px;
+  font-size: 13px;
+}
+.game-fields .field {
+  width: 100%;
+}
+.game-setup > .explain {
+  margin-top: 0;
+}
+.muted-people {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 200px;
+  overflow: auto;
+}
+.game-sheet {
+  max-width: 800px;
+  margin: 0 auto;
+}
+.round,
+.scores {
+  padding: 24px 32px;
+}
+.review-list {
+  margin-top: 14px;
+  max-height: 53dvh;
+  overflow: auto;
+}
+.review-line {
+  display: flex;
+  gap: 14px;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.review-line > input {
+  margin-top: 3px;
+}
+.review-line details {
+  min-width: 0;
+  flex: 1;
+}
+.review-line summary {
+  cursor: pointer;
+}
+.review-line summary span {
+  display: block;
+  padding-top: 4px;
+}
+.review-line p,
+.review-line ol {
+  margin-top: 10px;
+  color: var(--muted);
+}
+.review-line li svg {
+  vertical-align: middle;
+  display: inline;
+  color: var(--accent);
+}
+.game-actions,
+.answer-result {
+  margin-top: 22px;
+}
+.round > header {
+  margin-bottom: 12px;
+}
+.round > header strong {
+  overflow-wrap: anywhere;
+}
+.round .prompt,
+.turn-curtain {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+  min-height: 230px;
+  padding: 20px 0;
+}
+.prompt h2 {
+  font-size: 16px;
+  color: var(--muted);
+}
+.prompt blockquote {
+  font-size: clamp(21px, 2.5vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  max-width: 95%;
+  line-height: 1.27;
+  overflow-wrap: anywhere;
+}
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.answers.vertical {
+  grid-template-columns: 1fr;
+}
+.answers button {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 18px;
+  text-align: center;
+  background: var(--ground);
+  font-size: 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--rule);
+}
+.answers button:not(:disabled):hover,
+.answers button.right {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.answers button.wrong {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.answer-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.answer-result p,
+.score-row p {
+  font-size: 13px;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.scores > svg {
+  color: var(--accent);
+  margin-block: 6px 15px;
+}
+.scores h2 {
+  font-size: 24px;
+  margin-bottom: 18px;
+}
+.score-row strong {
+  font-size: 20px;
+}

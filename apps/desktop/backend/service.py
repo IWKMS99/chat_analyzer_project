@@ -34,6 +34,8 @@ class Service:
     def execute(self, data):
         op = data.get("op")
         lib, models = self.library, self.models
+        if op == "active":
+            return lib.conn is not None
         if op == "lock":
             models.clear()
             lib.lock()
@@ -89,6 +91,12 @@ def can_read(timeout):
     return bool(select.select([sys.stdin], [], [], timeout)[0])
 
 
+def read_line():
+    # The OS readiness probe and read must see the same stream. A BufferedReader can
+    # otherwise swallow a second command after a late cancellation.
+    return sys.stdin.buffer.raw.readline(65536)
+
+
 def main():
     if len(sys.argv) != 2:
         return 1
@@ -97,7 +105,7 @@ def main():
 
     def progress(phase, done, total):
         if can_read(0):
-            if sys.stdin.buffer.readline() in (b"", b"cancel\n"):
+            if read_line() in (b"", b"cancel\n"):
                 raise Problem("cancelled")
         send({"progress": {"phase": phase, "done": done, "total": total}})
 
@@ -107,7 +115,7 @@ def main():
             if not can_read(900):
                 engine.execute({"op": "lock"})
                 continue
-            line = sys.stdin.buffer.readline()
+            line = read_line()
             if not line:
                 break
             if line == b"cancel\n":

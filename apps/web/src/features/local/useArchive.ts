@@ -6,12 +6,13 @@ import { demoFile } from "../../../fixtures/demo";
 type Payload<T> = T extends unknown ? Omit<T, "seq"> : never;
 type Input = Payload<Request>;
 type Search = Extract<Response, { type: "search" }>;
-export type Selection = { info: Info; demo: boolean; key: number };
+export type Selection = { info: Info; demo: boolean; library?: boolean; key: number };
 export type Issue = Extract<Response, { type: "error" }>["code"];
 
 export function useArchive(deferDemo: boolean) {
   const worker = useRef<Worker>();
   const seq = useRef(0);
+  const [generation, restart] = useState(0);
   const [selection, setSelection] = useState<Selection>();
   const [filters, setFilters] = useState<Filters>({});
   const [fatal, setFatal] = useState(false);
@@ -46,10 +47,10 @@ export function useArchive(deferDemo: boolean) {
   }, []);
 
   const load = useCallback(
-    (file?: File, index?: number) => {
+    (file?: File, index?: number, extra?: File[], library = false) => {
       const isDemo = index === undefined ? !file : !!selection?.demo;
       const request: Input =
-        index === undefined ? { type: "load", file: file ?? demoFile() } : { type: "select", index };
+        index === undefined ? { type: "load", file: file ?? demoFile(), extra } : { type: "select", index };
       const ticket = ++opening.current;
       setError(undefined);
       setLoading(true);
@@ -58,10 +59,15 @@ export function useArchive(deferDemo: boolean) {
         setLoading(false);
         setResult(undefined);
         setFilters({});
-        setSelection({ info: response.info, demo: isDemo, key: ticket });
+        setSelection({
+          info: response.info,
+          demo: isDemo,
+          library: index === undefined ? library : selection?.library,
+          key: ticket,
+        });
       });
     },
-    [send, selection?.demo],
+    [send, selection?.demo, selection?.library],
   );
 
   useEffect(() => {
@@ -79,14 +85,14 @@ export function useArchive(deferDemo: boolean) {
       setFatal(true);
       setError("unexpected");
     }
-  }, []);
+  }, [generation]);
 
   useEffect(() => {
     if (!deferDemo && !selection && !loading && !error && worker.current) {
       const timer = setTimeout(() => load(), 0);
       return () => clearTimeout(timer);
     }
-  }, [selection, loading, error, deferDemo, load]);
+  }, [selection, loading, error, deferDemo, load, generation]);
 
   useEffect(() => {
     if (!selection || loading) return;
@@ -95,7 +101,19 @@ export function useArchive(deferDemo: boolean) {
     });
   }, [filters, selection, send, loading]);
   const report = result?.filters === filters ? result.report : undefined;
-  return { selection, fatal, error, setError, load, loading, report, filters, setFilters, send };
+  const reset = useCallback(() => {
+    worker.current?.terminate();
+    worker.current = undefined;
+    opening.current++;
+    setSelection(undefined);
+    setResult(undefined);
+    setFilters({});
+    setLoading(false);
+    setFatal(false);
+    setError(undefined);
+    restart((n) => n + 1);
+  }, []);
+  return { reset, selection, fatal, error, setError, load, loading, report, filters, setFilters, send };
 }
 export type Archive = ReturnType<typeof useArchive>;
 
