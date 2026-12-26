@@ -7,6 +7,7 @@ import {
   wordsOf,
   dateKey,
   monthKey,
+  monthEntries,
   hour,
   moment,
   span,
@@ -16,7 +17,8 @@ import { top, URL as URLS, STOP_WORDS } from "../local/metrics";
 import type { Kind } from "../local/engine";
 
 function domainsOf(row: Message) {
-  const addresses = [...(row.text.match(URLS) || []), ...(row.links || [])];
+  if (!row.links?.length && !/(?:https?:\/\/|www\.|t\.me\/)/i.test(row.text)) return [];
+  const addresses = [...new Set([...(row.text.match(URLS) || []), ...(row.links || [])])];
   return addresses.flatMap((s) => {
     try {
       const url = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
@@ -31,7 +33,8 @@ export function account(
   { chats }: Source,
   { year, person, sentOnly }: { year?: number; person?: string; sentOnly?: boolean },
 ) {
-  const owner = person ?? chats.find((chat) => chat.owner)?.owner;
+  const owners = new Set(chats.map((c) => c.owner).filter((x): x is string => !!x));
+  const owner = person ?? (owners.size === 1 ? owners.values().next().value : undefined);
   const authors = new Map<string, string>();
   const profile = new Map<
     string,
@@ -40,10 +43,10 @@ export function account(
       first: number;
       last: number;
       count: number;
-      months: Map<string, number>;
       chat: number;
       gap: number;
       resume?: number;
+      resumeChat?: number;
     }
   >();
   const years = new Set<number>(),
@@ -85,7 +88,10 @@ export function account(
     if (!chat.messages.length) continue;
     for (const [id, label] of chat.names) authors.set(id, label);
     const duo = chat.names.size <= 2 && (!chat.mode || chat.mode === "personal_chat");
-    const peer = duo && owner ? [...chat.names.keys()].find((id) => id !== owner) : undefined;
+    const peer =
+      duo && owner && (chat.names.has(owner) || chat.names.size === 1)
+        ? [...chat.names.keys()].find((id) => id !== owner)
+        : undefined;
     const started = chat.messages[0].time;
     let count = 0,
       previous = -Infinity,
@@ -94,13 +100,14 @@ export function account(
       from = Infinity,
       to = -Infinity;
     for (const row of chat.messages) {
-      const y = new Date(row.time).getUTCFullYear();
+      const day = dateKey(row.time),
+        y = Number(day.slice(0, 4));
       years.add(y);
       const prior = previous;
       previous = row.time;
-      allLast = Math.max(allLast, row.time);
       add(volume, row.person);
       if (year && y !== year) continue;
+      allLast = Math.max(allLast, row.time);
       if (prior !== -Infinity && row.time - prior > gap) {
         gap = row.time - prior;
         resume = row.time;
@@ -131,19 +138,18 @@ export function account(
             first: row.time,
             last: row.time,
             count: 0,
-            months: new Map(),
             chat: index,
             gap: 0,
           });
         const p = profile.get(id)!;
         p.count++;
-        add(p.months, month);
         p.first = Math.min(p.first, row.time);
         if (row.time >= p.last) {
           p.last = row.time;
           p.chat = index;
         }
-        if (duo && gap > p.gap) {
+        if (duo && gap > p.gap && (!owner || peer)) {
+          p.resumeChat = index;
           p.gap = gap;
           p.resume = resume;
         }
@@ -158,8 +164,8 @@ export function account(
       m.hours[hour(row.time)]++;
       from = Math.min(from, row.time);
       to = Math.max(to, row.time);
-      days.add(dateKey(row.time));
-      m.days.add(dateKey(row.time));
+      days.add(day);
+      m.days.add(day);
       if (row.kind === "voice" && row.seconds !== undefined) {
         seconds += row.seconds;
         known++;
@@ -184,7 +190,14 @@ export function account(
   }
   const members = Array.from(profile.values()).sort((a, b) => b.count - a.count);
   const labelOf = (key: string) => authors.get(key) || key;
-  const periods = [...monthly.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const periods = monthEntries(monthly, () => ({
+    days: new Set<string>(),
+    people: new Map<string, number>(),
+    created: 0,
+    total: 0,
+    sent: 0,
+    hours: new Array<number>(24).fill(0),
+  }));
   const cumulative = new Map<string, number>();
   const frames = periods.map(([month, v]) => {
     for (const [id, count] of v.people) add(cumulative, id, count);
@@ -210,7 +223,10 @@ export function account(
     };
   });
   const candidates = rankings(volume, 500).map(({ label }) => ({ id: label, name: labelOf(label) }));
+  if (owner && !candidates.some((entry) => entry.id === owner))
+    candidates.unshift({ id: owner, name: labelOf(owner) });
   return {
+    multipleOwners: owners.size > 1,
     years: [...years].sort((a, b) => a - b),
     owner,
     people: members.length,
@@ -237,17 +253,24 @@ export function account(
       .filter((p) => p.gap >= 30 * DAY)
       .sort((a, b) => b.gap - a.gap)
       .slice(0, 50)
-      .map((p) => ({ id: p.id, name: labelOf(p.id), gap: p.gap, resume: p.resume, chat: p.chat })),
+      .map((p) => ({
+        id: p.id,
+        name: labelOf(p.id),
+        gap: p.gap,
+        resume: p.resume,
+        chat: p.resumeChat ?? p.chat,
+      })),
   };
 }
 const SKIP = new Set(
-  "найди найти все кто где когда кто-то напомни мне меня ты мы он она тебе скинул писал писали было говорил сказал говорил говорил кто-нибудь затем про ссылку ссылки от отправил прислал какой какая который которой мы этом прошлый прошлом году год года месяц назад меня посоветовал советовал обсуждали пойдём можно что как раз очень последний good tell find please what which who send where did say show sent from me mine those some messages this chat last".split(
+  "найди найти все кто где когда кто-то напомни мне меня ты мы он она тебе скинул писал писали было говорил сказал кто-нибудь будем ли передал посоветуйте давал которая рассказывал рассказывали затем про ссылку ссылки от отправил прислал какой какая который которой мы этом прошлый прошлом году год года месяц назад меня посоветовал советовал обсуждали пойдём можно что как раз очень последний good tell find please what which who send where did say show sent from me mine those some messages this chat last our we were recommended suggest suggested links".split(
     " ",
   ),
 );
 const aliased = [
   ["ресторан", "кафе", "ужин", "поесть", "обед", "завтрак", "кофейн", "restaurant", "dinner", "cafe"],
   ["поездк", "путешеств", "летим", "поед", "билет", "отпуск", "маршрут", "trip", "travel", "flight"],
+  ["афиш", "плакат", "poster"],
   ["кино", "фильм", "сериал", "смотр", "movie", "show", "film"],
   ["книг", "книж", "чита", "роман", "book", "read"],
   ["встреч", "встрет", "сбор", "собра", "meet", "meeting"],
@@ -293,22 +316,29 @@ const enMonths = [
 ];
 export function understand(q: string) {
   const query = q.toLowerCase().trim().replace(/ё/g, "е");
-  const month =
-    monthKeys.findIndex(
-      (x, i) => query.includes(x) || query.includes(enMonths[i]) || (i === 4 && /ма[ея](?:\s|$)/.test(query)),
-    ) + 1;
+  const tokens = query.match(/[\p{L}\d]+/gu) || [];
+  const byMonth = (word: string) => {
+    const en = enMonths.indexOf(word);
+    if (en !== -1) return en;
+    if (/^ма[йеяю]$/.test(word)) return 4;
+    return monthKeys.findIndex(
+      (key, i) => i !== 4 && word.startsWith(key) && /^(?:ь|я|а|е|ю|у|ем|ом)?$/.test(word.slice(key.length)),
+    );
+  };
+  const month = (tokens.map(byMonth).find((n) => n >= 0) ?? -1) + 1;
   const year = query.match(/(?:^|\D)((?:19|20)\d{2})(?:\D|$)/)?.[1];
-  const hasLinks = /(?:ссылк|сайт|линк|website|link)/i.test(query);
-  const terms = (query.match(/[\p{L}\d]+/gu) || [])
+  const linkWord = (x: string) =>
+    /^(?:ссылк[а-я]*|ссылок|сайт[аеуы]?|линк[аиеу]?|websites?|links?)$/u.test(x);
+  const hasLinks = tokens.some(linkWord);
+  const terms = tokens
     .filter(
       (x) =>
         x.length >= 2 &&
         x !== year &&
         !SKIP.has(x) &&
         !STOP_WORDS.has(x) &&
-        !x.startsWith("ссылк") &&
-        !enMonths.includes(x) &&
-        !monthKeys.some((key) => x.startsWith(key)),
+        !linkWord(x) &&
+        byMonth(x) === -1,
     )
     .slice(0, 12);
   const stemsByGroup = terms.map((t) => {
@@ -323,12 +353,20 @@ export function understand(q: string) {
 
 export function findAcross(
   { chats }: Source,
-  args: { query: string; chat?: number; exact?: boolean; kind?: Kind; offset?: number } & Dates,
+  args: {
+    query: string;
+    chat?: number;
+    exact?: boolean;
+    author?: string;
+    kind?: Kind;
+    offset?: number;
+  } & Dates,
 ) {
   const parsed = understand(args.query);
   const { query, month, year, hasLinks, stemsByGroup } = parsed;
   const limit = 20,
     offset = Math.max(0, Math.min(9980, args.offset || 0));
+  const who = args.author?.trim().toLowerCase().replace(/ё/g, "е");
   let total = 0;
   type Hit = { score: number; chat: number; row: Message };
   let matches: Hit[] = [];
@@ -338,7 +376,18 @@ export function findAcross(
   for (let i = 0; i < chats.length; i++) {
     if (args.chat !== undefined && args.chat !== i) continue;
     const chat = chats[i];
+    const authors = who
+      ? new Set(
+          [...chat.names]
+            .filter(
+              ([id, name]) => id.toLowerCase() === who || name.toLowerCase().replace(/ё/g, "е").includes(who),
+            )
+            .map(([id]) => id),
+        )
+      : undefined;
+    if (authors && !authors.size) continue;
     for (const m of span(chat, args)) {
+      if (authors && !authors.has(m.person)) continue;
       if (args.kind && args.kind !== m.kind) continue;
       const text = (m.text + " " + (m.transcript || "") + " " + (m.links?.join(" ") || ""))
         .toLowerCase()
@@ -357,7 +406,7 @@ export function findAcross(
           else if (group.some((t) => text.includes(t))) score += 2;
         }
         if (!score && !year && !month && !hasLinks && query) continue;
-        if (!score && stemsByGroup.length > 0 && !hasLinks) continue;
+        if (!score && stemsByGroup.length > 0) continue;
       }
       matches.push({ score, chat: i, row: m });
       total++;

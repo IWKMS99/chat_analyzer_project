@@ -36,6 +36,8 @@ export interface Status {
   models: { id: string; size: number; ready: boolean }[];
 }
 export interface Overview {
+  people: number;
+  days: number;
   months: { month: string; count: number; people: number }[];
   top: { name: string; count: number; person: string }[];
   media: Partial<Record<Kind, number>>;
@@ -57,7 +59,19 @@ interface Native {
   event: { listen: <T>(name: string, callback: (e: { payload: T }) => void) => Promise<() => void> };
 }
 export const native = () => (window as unknown as { __TAURI__: Native }).__TAURI__;
+// The native process may outlive a WebView reload. Close its previous
+// session before any new page can ask for a list of chats.
+const afterReload =
+  import.meta.env.MODE === "desktop" &&
+  (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type ===
+    "reload"
+    ? native()
+        .core.invoke("library", { request: { op: "lock" } })
+        .catch(() => undefined)
+    : undefined;
+
 export async function request<T>(data: Command): Promise<T> {
+  if (afterReload) await afterReload;
   const notify = (unlocked: boolean) =>
     window.dispatchEvent(new CustomEvent("library-session", { detail: unlocked }));
   try {
@@ -135,6 +149,7 @@ export async function loadSelection(
   let size = 0,
     count = 0;
   const parts: BlobPart[] = [];
+  const total = chats.reduce((s, x) => s + x.count, 0);
   const append = (text: string) => {
     const piece = new TextEncoder().encode(text);
     size += piece.byteLength;
@@ -144,7 +159,10 @@ export async function loadSelection(
   const owner = chats[0]?.owner;
   const profile = owner && chats.every((c) => c.owner === owner) ? { user_id: owner } : {};
   append('{"personal_information":' + JSON.stringify(profile) + ',"chats":{"list":[');
-  for (const [i, c] of chats.entries()) {
+  const inPeriod = chats.filter(
+    (c) => (!from || c.last >= Date.parse(from)) && (!to || c.first < Date.parse(to) + 86400000),
+  );
+  for (const [i, c] of inPeriod.entries()) {
     append(
       (i ? "," : "") +
         JSON.stringify({ id: c.id, name: c.name, type: c.kind }).slice(0, -1) +
@@ -167,7 +185,7 @@ export async function loadSelection(
       }
       count += batch.messages.length;
       after = batch.after;
-      progress({ phase: "open", done: count, total: chats.reduce((s, x) => s + x.count, 0) });
+      progress({ phase: "open", done: count, total });
     } while (after);
     append("]}");
   }

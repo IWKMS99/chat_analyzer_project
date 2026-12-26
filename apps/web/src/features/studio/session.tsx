@@ -19,7 +19,12 @@ import { type Moment } from "./shared";
 import { desktop, type Page } from "../app/hooks/useUrlState";
 import { request, type Media } from "../library/bridge";
 
-export type ChatProps = { archive: Archive; selection: Selection; go: (p: Page) => void };
+export type ChatProps = {
+  librarySearch: (query: string) => void;
+  archive: Archive;
+  selection: Selection;
+  go: (p: Page) => void;
+};
 type Session = ChatProps & {
   inspect: (id: string, chat?: number) => void;
   saved: string[];
@@ -462,5 +467,40 @@ export function Playback({
       </button>
       <output>{values[at]}</output>
     </div>
+  );
+}
+
+// One native control rather than one focus stop per month. The invisible
+// thumb spans the selected bar's column, including on long archives.
+export function ChartCursor({
+  labels,
+  index,
+  change,
+}: {
+  labels: string[];
+  index: number;
+  change: (i: number) => void;
+}) {
+  const { L } = useFormat();
+  if (labels.length <= 1) return null;
+  return (
+    <input
+      type="range"
+      className="chart-cursor"
+      min={0}
+      max={labels.length - 1}
+      value={index}
+      aria-label={L("Выбрать месяц на графике", "Choose a month on the chart")}
+      aria-valuetext={labels[index]}
+      style={{ "--interval": 100 / labels.length + "%" } as React.CSSProperties}
+      onClick={(e) => change(+e.currentTarget.value)}
+      onChange={(e) => change(+e.currentTarget.value)}
+      onPointerMove={(e) => {
+        const el = e.currentTarget,
+          box = el.getBoundingClientRect();
+        const i = Math.floor(((e.clientX - box.left) / box.width) * labels.length);
+        el.title = labels[i] || "";
+      }}
+    />
   );
 }

@@ -98,7 +98,7 @@ def can_read(timeout):
 def read_line():
     # The OS readiness probe and read must see the same stream. A BufferedReader can
     # otherwise swallow a second command after a late cancellation.
-    return sys.stdin.buffer.raw.readline(65536)
+    return sys.stdin.buffer.raw.readline(1_048_576)
 
 
 def main():

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { Empty, Panel, Pager, useFormat } from "../local/ui";
 import {
@@ -6,12 +6,14 @@ import {
   useStudy,
   Loading,
   Playback,
+  ChartCursor,
   monthName,
   smallText,
   clock,
   Attach,
   LocalMedia,
 } from "./session";
+import { SearchFilters, FilterToggle, emptySearch, invalidRange } from "./SearchFilters";
 import { cut } from "./shared";
 import { desktop } from "../app/hooks/useUrlState";
 
@@ -117,6 +119,14 @@ export function Account() {
           </label>
         )}
       </div>
+      {data.multipleOwners && !data.owner && (
+        <p className="note">
+          {L(
+            "В файлах разные аккаунты. Выберите свой профиль, чтобы посчитать отправленные сообщения.",
+            "Several account owners were found. Choose your profile to count sent messages.",
+          )}
+        </p>
+      )}
       <dl className="stats account-stats overview-stats">
         {[
           [L("Сообщения", "Messages"), data.total],
@@ -172,22 +182,21 @@ export function Account() {
           </details>
         </Panel>
         <Panel title={L("Общение по месяцам", "Activity by month")} className="monthly-summary">
-          <div className="account-bars">
+          <div className="account-bars" style={{ gap: Math.min(3, 90 / frames.length) + "px" }}>
             {frames.map((m, i) => (
-              <button
-                key={m.month}
-                aria-label={frameLabels[i] + " · " + num(m.count)}
-                aria-pressed={idx === i}
-                title={frameLabels[i] + " · " + num(m.count)}
-                onClick={() => move(i)}
-              >
-                <i style={{ height: Math.max(1, (m.count / maximum) * 100) + "%" }} />
-              </button>
+              <span key={m.month} data-active={idx === i} aria-hidden="true">
+                <i style={{ height: (m.count ? Math.max(1, (m.count / maximum) * 100) : 0) + "%" }} />
+              </span>
             ))}
+            <ChartCursor
+              labels={frames.map((m, i) => frameLabels[i] + " · " + num(m.count))}
+              index={idx}
+              change={move}
+            />
           </div>
           <div className="date-ends">
-            <span>{frames[0]?.month}</span>
-            <span>{frames[frames.length - 1]?.month}</span>
+            <span>{frameLabels[0]}</span>
+            <span>{frames.length > 1 ? frameLabels[frames.length - 1] : ""}</span>
           </div>
           {frames[idx] && (
             <>
@@ -235,8 +244,8 @@ export function Account() {
           {mode === "quiet" && (
             <p className="note">
               {L(
-                "Последнее сообщение как минимум за 90 дней до конца архива.",
-                "Last message at least 90 days before the end of the archive.",
+                "Собеседники, которые не писали в последние 90 дней выбранного периода. Отсчёт от последнего сообщения в этом периоде.",
+                "People last active at least 90 days before the final message in this period.",
               )}
             </p>
           )}
@@ -303,21 +312,48 @@ export function Account() {
 }
 
 export function Across() {
-  const { selection, inspect, go } = useStudio();
+  const { selection, inspect, librarySearch } = useStudio();
   const { L, num, kinds, date } = useFormat();
   const [input, type] = useState(""),
     [q, submit] = useState(""),
     [exact, switchTo] = useState(false),
     [room, choose] = useState(-1),
     [offset, skip] = useState(0);
-  const data = useStudy("findAcross", { query: q, exact, chat: room < 0 ? undefined : room, offset }, !!q);
+  const [expanded, toggle] = useState(false),
+    [options, setOptions] = useState(emptySearch),
+    [author, setAuthor] = useState("");
+  const { author: name, kind, from, to } = options;
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setAuthor(name.trim());
+      skip(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [name]);
+  const active = [from, to, kind, author].filter(Boolean).length;
+  const invalid = invalidRange(options);
+  const searching = !!q || active > 0;
+  const data = useStudy(
+    "findAcross",
+    { query: q, exact, chat: room < 0 ? undefined : room, kind: kind || undefined, author, from, to, offset },
+    searching && !invalid,
+  );
+  function resetFilters() {
+    setOptions(emptySearch);
+    setAuthor("");
+    skip(0);
+    switchTo(false);
+    choose(-1);
+  }
   return (
     <div className="stack">
       <form
         className="lookup"
+        id="archive-question"
         onSubmit={(e) => {
           e.preventDefault();
           skip(0);
+          setAuthor(name.trim());
           submit(input.trim());
         }}
       >
@@ -332,6 +368,7 @@ export function Across() {
               if (!e.target.value) submit("");
             }}
             placeholder={L("Кто советовал кафе у вокзала?", "Who suggested a café near the station?")}
+            id="across-search"
             aria-label={L("Вопрос по архиву", "Ask the archive")}
           />
         </label>
@@ -351,11 +388,12 @@ export function Across() {
             </option>
           ))}
         </select>
-        <button className="btn primary" disabled={!input.trim()}>
+        <button className="btn primary" disabled={invalid || !(input.trim() || name.trim() || active)}>
           {L("Найти", "Search")}
         </button>
       </form>
-      <div className="account-filter">
+      <div className="account-filter query-row">
+        <FilterToggle expanded={expanded} toggle={toggle} value={options} />
         <label className="check-row">
           <input
             type="checkbox"
@@ -367,13 +405,27 @@ export function Across() {
           />
           {L("Точная фраза", "Exact phrase")}
         </label>
+        {(active > 0 || name || room >= 0 || exact) && (
+          <button className="go" onClick={resetFilters}>
+            {L("Сбросить", "Reset")}
+          </button>
+        )}
         {desktop && (
-          <button className="go" onClick={() => go("library")}>
+          <button className="go" onClick={() => librarySearch(input.trim())}>
             {L("Поиск по смыслу в библиотеке", "Semantic search in library")} <ArrowRight size={15} />
           </button>
         )}
       </div>
-      {!q ? (
+      <SearchFilters
+        expanded={expanded}
+        form="archive-question"
+        value={options}
+        change={(v) => {
+          setOptions(v);
+          skip(0);
+        }}
+      />
+      {invalid ? null : !searching ? (
         <section className="panel search-intro">
           <h2>{L("Что вы хотите найти?", "What are you looking for?")}</h2>
           <p className="muted">
@@ -383,7 +435,9 @@ export function Across() {
             )}
           </p>
           {[
-            L("Где мы встречались в октябре?", "Where did we meet in October?"),
+            selection.demo
+              ? L("Где мы встречались в октябре?", "Where did we meet in October?")
+              : L("Найди ссылки", "Find links"),
             L("Кто советовал кафе?", "Who recommended a café?"),
             L("Найди ссылку на афишу", "Find a link to a poster"),
           ].map((t) => (
@@ -409,8 +463,8 @@ export function Across() {
           {data.rows.length === 0 && (
             <Empty>
               {L(
-                "Совпадений нет. Сократите запрос или уберите точное совпадение.",
-                "No matches. Shorten the query or disable exact matching.",
+                "Ничего не нашлось. Проверьте фильтры или сократите запрос.",
+                "No matches. Check the filters or shorten your query.",
               )}
             </Empty>
           )}
@@ -434,7 +488,23 @@ export function Across() {
               ))}
             </button>
           ))}
-          <Pager total={Math.min(10000, data.total)} limit={20} offset={offset} onChange={skip} />
+          {data.total > 10000 && (
+            <p className="note">
+              {L(
+                "Показаны первые 10 000 совпадений. Уточните запрос или выберите даты.",
+                "Showing the top 10,000 matches. Narrow the search or choose dates.",
+              )}
+            </p>
+          )}
+          <Pager
+            total={Math.min(10000, data.total)}
+            limit={20}
+            offset={offset}
+            onChange={(n) => {
+              skip(n);
+              document.querySelector(".lookup")?.scrollIntoView({ block: "center" });
+            }}
+          />
         </Panel>
       )}
     </div>

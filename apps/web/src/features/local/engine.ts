@@ -1,6 +1,6 @@
 import { runStudy, type StudyRequest, type StudyResult } from "../studio/study";
 import { buildReport, matches } from "./metrics";
-import { type Chat, type Message, ImportError, readExport, MAX_LOCAL_BYTES } from "./parser";
+import { type Chat, type Message, ImportError, readExport, mergeExports, MAX_LOCAL_BYTES } from "./parser";
 
 export { MAX_LOCAL_BYTES } from "./parser";
 export const MAX_PAGE_SIZE = 500;
@@ -170,7 +170,7 @@ export class LocalEngine {
     const { seq } = request;
     try {
       if (request.type === "load" || request.type === "select") {
-        const chats = request.type === "load" ? await readExport(request.file) : this.chats;
+        let chats = request.type === "load" ? await readExport(request.file) : this.chats;
         if (request.type === "load" && request.extra?.length) {
           let bytes = request.file.size;
           for (const file of request.extra) {
@@ -179,6 +179,7 @@ export class LocalEngine {
             chats.push(...(await readExport(file)));
           }
         }
+        if (request.type === "load" && chats.length > 1) chats = mergeExports(chats);
         const index =
           request.type === "select" ? request.index : chats.findIndex((chat) => chat.messages.length);
         // Keep the previous chat on any load or selection error.

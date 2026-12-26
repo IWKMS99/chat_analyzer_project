@@ -42,7 +42,7 @@ try {
   await page.getByRole("alert").waitFor();
   assert.equal(await count(), 4);
   await button("Закрыть").click();
-  await button("Скачать отчёт").click();
+  await button("Экспорт отчёта").click();
   await page.getByRole("button", { name: /Итоги без/ }).click();
   const event = page.waitForEvent("download");
   await button("Скачать PNG").click();

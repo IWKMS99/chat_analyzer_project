@@ -208,7 +208,11 @@ class Models:
         where, args = bounds(data)
         rows = db.execute(f"SELECT uid,vector FROM msgs WHERE {where} AND vector IS NOT NULL", args)
         best = []
+        processed = 0
         while batch := rows.fetchmany(512):
+            if processed % 8192 == 0:
+                self.library.progress("search", processed, 0)
+            processed += len(batch)
             data = np.frombuffer(b"".join(item[1] for item in batch), dtype="<f2").reshape((len(batch), 384))
             scores = np.einsum("ij,j->i", data.astype("f4"), vector)
             best = heapq.nlargest(30, best + [(float(score), row[0]) for score, row in zip(scores, batch)])

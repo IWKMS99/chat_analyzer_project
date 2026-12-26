@@ -128,3 +128,45 @@
     gap: 9px;
   }
 }
+
+.directory-tools {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.directory-tools input.field {
+  min-width: 165px;
+  flex: 1;
+  max-width: 400px;
+}
+.vault-summary {
+  display: flex;
+  gap: 10px clamp(18px, 3vw, 42px);
+  flex-wrap: wrap;
+  margin: 10px 0 22px;
+}
+.vault-summary dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.vault-summary dd {
+  font-size: 22px;
+  font-weight: 600;
+  margin-top: 3px;
+  letter-spacing: -0.03em;
+}
+.vault .panel-head:has(.actions) {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.vault .panel-head .actions {
+  flex-wrap: wrap;
+}
+.vault .date-ends {
+  min-height: 28px;
+}
+.vault h2 {
+  overflow-wrap: anywhere;
+}

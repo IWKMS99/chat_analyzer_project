@@ -17,7 +17,7 @@ export const STOP_WORDS = new Set(
     "there about just what when how who would were has had him her into out it's i'm"
   ).split(" "),
 );
-const WORD = /\p{L}[\p{L}\p{M}\p{Nd}]*(?:[-'’]\p{L}[\p{L}\p{M}\p{Nd}]*)*/gu;
+export const WORD = /\p{L}[\p{L}\p{M}\p{Nd}]*(?:[-'’]\p{L}[\p{L}\p{M}\p{Nd}]*)*/gu;
 export const URL = /(?:https?:\/\/|www\.|t\.me\/)\S+/giu;
 // Emoji sequences can span several code points (flags, keycaps, skin tones,
 // family groups, etc.). Count one complete sequence per occurrence.

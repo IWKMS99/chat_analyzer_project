@@ -1,4 +1,4 @@
-import { type Source, DAY, wordsCount, rankings, wordsOf, add, moment, hour, dateKey } from "./shared";
+import { type Source, DAY, allWords, rankings, rankedWord, add, moment, hour, dateKey } from "./shared";
 import { medianSeconds } from "../local/metrics";
 import type { Message } from "../local/parser";
 
@@ -46,8 +46,9 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
     words = new Map<string, number>(),
     hours = new Array<number>(24).fill(0);
   for (const m of chat.messages) {
-    years.add(new Date(m.time).getUTCFullYear());
-    if (year && new Date(m.time).getUTCFullYear() !== year) continue;
+    const y = Number(dateKey(m.time).slice(0, 4));
+    years.add(y);
+    if (year && year !== y) continue;
     if (!roster.has(m.person)) roster.set(m.person, player(m.person));
     index.set(m.id, m);
   }
@@ -73,7 +74,7 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
   const voiceDays = new Map<string, number>(),
     byWeekday = Array<number>(7).fill(0),
     lengths = [0, 0, 0, 0];
-  const dayOfWeek = (t: number) => (new Date(t).getUTCDay() + 6) % 7;
+  const dayOfWeek = (t: number) => (((Math.floor(t / DAY) + 3) % 7) + 7) % 7;
   for (const m of index.values()) {
     const p = roster.get(m.person)!;
     const ref = (key: Prize) => {
@@ -153,10 +154,11 @@ export function recognition({ chat }: Source, { year }: { year?: number }) {
         p.shortest = n;
         p.references.short = m.id;
       }
-      const count = wordsCount(m.text);
+      const tokens = allWords(m.text),
+        count = tokens.length;
       wordCount += count;
       if (count) lengths[count < 4 ? 0 : count < 11 ? 1 : count < 21 ? 2 : 3]++;
-      for (const w of wordsOf(m.text)) if (words.size < 120000 || words.has(w)) add(words, w);
+      for (const w of tokens) if (rankedWord(w) && (words.size < 120000 || words.has(w))) add(words, w);
     }
     for (const part of m.breakdown || [])
       if (/😂|🤣|😆|😁/.test(part.label)) {

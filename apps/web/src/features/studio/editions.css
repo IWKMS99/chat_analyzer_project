@@ -244,6 +244,9 @@
   grid-template-columns: minmax(290px, 0.92fr) minmax(0, 1.25fr);
   max-width: 1090px;
 }
+.game-setup .compact-mode {
+  display: none;
+}
 .mode-list {
   gap: 3px;
   margin-inline: -6px;
@@ -256,8 +259,9 @@
 .game-setup > .privacy-note {
   margin: 0;
 }
-.game-setup > .primary {
+.game-setup > .game-actions {
   margin-top: auto;
+  justify-content: flex-start;
 }
 .game-fields {
   display: flex;

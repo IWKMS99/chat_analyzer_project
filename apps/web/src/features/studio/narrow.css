@@ -320,11 +320,50 @@
     margin-top: 12px;
     border-top: 1px solid var(--rule);
   }
-  .mode-list {
-    gap: 0;
+  .mode-section,
+  .game-setup > h2 {
+    display: none;
   }
-  .mode-section .panel-head {
-    margin-bottom: 5px;
+  .compact-mode select.field {
+    width: 100%;
+    max-width: 100%;
+  }
+  .game-setup .compact-mode {
+    display: grid;
+  }
+  .game-setup .game-actions .btn {
+    flex: 1 1 182px;
+  }
+  .game-setup .game-fields {
+    gap: 8px;
+  }
+  .game-setup .game-fields label {
+    min-width: 0;
+    flex: 1 1 76px;
+  }
+  .game-setup .game-fields select.field {
+    padding-inline: 7px;
+  }
+  .game-setup .game-fields label:last-child {
+    flex-grow: 1.32;
+  }
+  .muted-people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .muted-people label {
+    overflow-wrap: anywhere;
+  }
+  .answer-result {
+    scroll-margin-block: 16px;
+  }
+  .review-list {
+    max-height: 46dvh;
+  }
+  .review-line {
+    gap: 9px;
+  }
+  .game-sheet h2 {
+    overflow-wrap: anywhere;
   }
   .game-setup {
     gap: 13px;

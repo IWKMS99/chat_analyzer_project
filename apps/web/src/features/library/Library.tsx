@@ -3,7 +3,6 @@ import {
   LockKeyhole,
   FolderPlus,
   FolderOpen,
-  Trash2,
   RefreshCcw,
   Search,
   Download,
@@ -11,7 +10,6 @@ import {
   ChevronLeft,
   Mic,
   Check,
-  ArrowUpRight,
   X,
   LibraryBig,
 } from "lucide-react";
@@ -34,8 +32,17 @@ import {
   type Command,
 } from "./bridge";
 import { saveFile } from "../../download";
-import { clock } from "../studio/session";
+import { clock, ChartCursor, monthName } from "../studio/session";
 import { cut } from "../studio/shared";
+import {
+  SearchFilters,
+  FilterToggle,
+  emptySearch,
+  filterCount,
+  invalidRange,
+  type SearchOptions,
+} from "../studio/SearchFilters";
+import { Directory } from "./Directory";
 import "./library.css";
 
 type Lang = ReturnType<typeof useFormat>["L"];
@@ -113,25 +120,31 @@ function feedback(code: string, L: Lang) {
   );
 }
 type View = "chats" | "search" | "voices" | "photos" | "models";
-type Props = { open: (file: File) => void; lockVault: () => void };
-export default function Library({ open, lockVault }: Props) {
-  const { L, num, date, duration, range } = useFormat();
+type Props = { initialQuestion?: string; open: (file: File) => void; lockVault: () => void };
+export default function Library({ open, lockVault, initialQuestion }: Props) {
+  const { L, num, date, duration } = useFormat();
   const [status, sync] = useState<Status>(),
     [busy, busyNow] = useState(false),
     [progress, report] = useState<Progress>();
   const [error, fail] = useState(""),
     [note, say] = useState(""),
-    [tab, select] = useState<View>("chats");
+    [tab, select] = useState<View>(initialQuestion === undefined ? "chats" : "search");
   const [picked, mark] = useState<number[]>([]),
-    [room, view] = useState<Stored>(),
+    [room, view] = useState<Stored[]>(),
     [confirm, remove] = useState<Stored>();
   const [rows, results] = useState<Hit[]>(),
     [context, read] = useState<{ hit: Hit; rows: Hit[] }>(),
     [file, play] = useState<{ hit: Hit; data: Media }>();
   const [scope, restrict] = useState(0),
-    [q, edit] = useState(""),
-    [semantic, useVector] = useState(false),
+    [q, edit] = useState(initialQuestion || ""),
+    [semantic, useVector] = useState(initialQuestion !== undefined),
     [offset, skip] = useState(0);
+  const [filters, filter] = useState(emptySearch),
+    [expanded, toggle] = useState(false);
+  function clearFilters() {
+    filter(emptySearch);
+    toggle(false);
+  }
   const [locale, language] = useState(""),
     [model, recognizer] = useState("faster-whisper-small"),
     [summary, total] = useState<Overview>();
@@ -144,6 +157,7 @@ export default function Library({ open, lockVault }: Props) {
     remove(undefined);
     results(undefined);
     edit("");
+    clearFilters();
     mark([]);
     total(undefined);
     restrict(0);
@@ -206,6 +220,7 @@ export default function Library({ open, lockVault }: Props) {
     play(undefined);
     view(undefined);
     select(v);
+    clearFilters();
     edit("");
     skip(0);
   };
@@ -246,13 +261,14 @@ export default function Library({ open, lockVault }: Props) {
       const f = await loadSelection(items, from, to, () => abort.current, report);
       if (active.current) open(f);
     });
-  const runSearch = (v: View = tab, n = 0, chat = scope, query = q) =>
+  const runSearch = (v: View = tab, n = 0, chat = scope, query = q, options: SearchOptions = filters) =>
     job(async () => {
       const hit = await request<Hit[]>({
         op: "search",
+        ...options,
         query: query.trim(),
         semantic: v === "search" && semantic,
-        kind: v === "voices" ? "voice" : v === "photos" ? "photo" : undefined,
+        kind: v === "voices" ? "voice" : v === "photos" ? "photo" : options.kind || undefined,
         chat,
         offset: n,
       });
@@ -281,11 +297,22 @@ export default function Library({ open, lockVault }: Props) {
           " · " +
           num(v.failed),
       );
-      results(await request<Hit[]>({ op: "search", chat: scope, offset, kind: "voice", query: q.trim() }));
+      results(
+        await request<Hit[]>({
+          op: "search",
+          ...filters,
+          chat: scope,
+          offset,
+          kind: "voice",
+          query: q.trim(),
+        }),
+      );
     });
   }
   const phases: Record<string, string> = {
     reading: L("Чтение JSON", "Reading JSON"),
+    summary: L("Считаем статистику", "Calculating summary"),
+    search: L("Ищем по смыслу", "Searching by meaning"),
     open: L("Открываем чат", "Opening chat"),
     model: L("Установка модели", "Installing model"),
     import: L("Импорт", "Importing"),
@@ -307,6 +334,7 @@ export default function Library({ open, lockVault }: Props) {
         >
           <progress
             className="full-progress"
+            aria-label={message}
             value={progress?.total ? Math.min(progress.done, progress.total) : undefined}
             max={progress?.total || 1}
           />
@@ -455,7 +483,20 @@ export default function Library({ open, lockVault }: Props) {
       </section>
     );
   const scopeChats = chats.filter((c) => !scope || c.id === scope);
-  const selected = chats.filter((c) => picked.includes(c.id));
+  const inspect = (items: Stored[]) =>
+    job(async () => {
+      const selected =
+        items.length === chats.length
+          ? {}
+          : items.length === 1
+            ? { chat: items[0].id }
+            : { chats: items.map((c) => c.id) };
+      const summary = await request<Overview>({ op: "overview", ...selected });
+      if (!active.current || abort.current) return;
+      total(summary);
+      view(items);
+      window.scrollTo(0, 0);
+    });
   const tabs: { key: View; title: string }[] = [
     { key: "chats", title: L("Чаты", "Chats") },
     { key: "search", title: L("Поиск", "Search") },
@@ -491,7 +532,7 @@ export default function Library({ open, lockVault }: Props) {
             aria-current={tab === t.key ? "page" : undefined}
             onClick={() => {
               navigate(t.key);
-              if (t.key === "voices" || t.key === "photos") runSearch(t.key, 0, scope, "");
+              if (t.key === "voices" || t.key === "photos") runSearch(t.key, 0, scope, "", emptySearch);
             }}
           >
             {t.title}
@@ -519,65 +560,19 @@ export default function Library({ open, lockVault }: Props) {
             <ChatRange
               room={room}
               summary={summary}
-              open={(from, to) => load([room], from, to)}
-              update={() => add(room.id)}
+              open={(from, to) => load(room, from, to)}
+              update={room.length === 1 ? () => add(room[0].id) : undefined}
               close={() => view(undefined)}
             />
           ) : (
-            <Panel
-              title={L("Сохранённые чаты", "Saved chats")}
-              action={
-                <button className="btn" disabled={!selected.length} onClick={() => load(selected)}>
-                  {L("Открыть вместе", "Open together")}
-                  {selected.length ? " · " + selected.length : ""}
-                </button>
-              }
-            >
-              <div className="stored-list">
-                {chats.map((c) => (
-                  <div key={c.id}>
-                    <input
-                      type="checkbox"
-                      aria-label={L("Выбрать ", "Select ") + c.name}
-                      checked={picked.includes(c.id)}
-                      onChange={(e) =>
-                        mark(e.target.checked ? [...picked, c.id] : picked.filter((id) => id !== c.id))
-                      }
-                    />
-                    <button
-                      className="stored-label"
-                      onClick={() =>
-                        job(async () => {
-                          total(await request<Overview>({ op: "overview", chat: c.id }));
-                          view(c);
-                        })
-                      }
-                    >
-                      <strong>{c.name}</strong>
-                      <small>{range(isoDay(c.first), isoDay(c.last))}</small>
-                    </button>
-                    <span>{num(c.count)}</span>
-                    <button className="btn" onClick={() => load([c])}>
-                      {L("Открыть", "Open")}
-                      <ArrowUpRight />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={L("Удалить ", "Remove ") + c.name}
-                      onClick={() => remove(c)}
-                    >
-                      <Trash2 />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <p className="note">
-                {L(
-                  "Нажмите на название для сводки и выбора периода. Импорт того же чата с Telegram ID обновит историю без дублей. Вложения остаются в папке выгрузки.",
-                  "Choose a name for a summary and date range. Import the same Telegram chat ID to update without duplicates. Media stays in the export folder.",
-                )}
-              </p>
-            </Panel>
+            <Directory
+              chats={chats}
+              picked={picked}
+              mark={mark}
+              open={load}
+              inspect={inspect}
+              remove={remove}
+            />
           )}
         </>
       )}
@@ -628,9 +623,10 @@ export default function Library({ open, lockVault }: Props) {
         <div className="stack">
           <form
             className="lookup"
+            id="library-question"
             onSubmit={(e) => {
               e.preventDefault();
-              runSearch();
+              if (!invalidRange(filters)) runSearch();
             }}
           >
             <label>
@@ -638,6 +634,7 @@ export default function Library({ open, lockVault }: Props) {
               <input
                 className="field"
                 type="search"
+                aria-label={L("Запрос по библиотеке", "Library search")}
                 placeholder={
                   mediaKind
                     ? L("По тексту или расшифровке", "Caption or transcript")
@@ -647,7 +644,11 @@ export default function Library({ open, lockVault }: Props) {
                 }
                 maxLength={512}
                 value={q}
-                onChange={(e) => edit(e.target.value)}
+                onChange={(e) => {
+                  edit(e.target.value);
+                  results(undefined);
+                  skip(0);
+                }}
               />
             </label>
             <select
@@ -658,7 +659,7 @@ export default function Library({ open, lockVault }: Props) {
                 const id = +e.target.value;
                 restrict(id);
                 results(undefined);
-                if (mediaKind) runSearch(tab, 0, id);
+                if (mediaKind && !invalidRange(filters)) runSearch(tab, 0, id);
               }}
             >
               <option value={0}>{L("Все чаты", "All chats")}</option>
@@ -670,41 +671,68 @@ export default function Library({ open, lockVault }: Props) {
             </select>
             <button
               className="btn primary"
-              disabled={tab === "search" && semantic && (!q.trim() || !hasIndex)}
+              disabled={invalidRange(filters) || (tab === "search" && semantic && (!q.trim() || !hasIndex))}
             >
               {L("Найти", "Search")}
             </button>
           </form>
-          {tab === "search" && (
-            <div className="account-filter">
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={semantic}
-                  onChange={(e) => {
-                    useVector(e.target.checked);
-                    results(undefined);
-                  }}
-                />
-                {L("По смыслу", "Semantic search")}
-              </label>
-              {semantic &&
-                (hasIndex ? (
-                  <>
-                    <button className="btn" onClick={index}>
-                      {L("Обновить индекс", "Update index")}
+          <div className="account-filter query-row">
+            <FilterToggle expanded={expanded} toggle={toggle} value={filters} />
+            {filterCount(filters) > 0 && (
+              <button
+                className="go"
+                onClick={() => {
+                  filter(emptySearch);
+                  results(undefined);
+                  skip(0);
+                  if (mediaKind) runSearch(tab, 0, scope, q, emptySearch);
+                }}
+              >
+                {L("Сбросить", "Reset")}
+              </button>
+            )}
+            {tab === "search" && (
+              <>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={semantic}
+                    onChange={(e) => {
+                      useVector(e.target.checked);
+                      results(undefined);
+                    }}
+                  />
+                  {L("По смыслу", "Semantic search")}
+                </label>
+                {semantic &&
+                  (hasIndex ? (
+                    <>
+                      <button className="btn" onClick={index}>
+                        {L("Обновить индекс", "Update index")}
+                      </button>
+                      <small>
+                        {L("В индексе", "Indexed")} · {num(scopeChats.reduce((n, c) => n + c.vectors, 0))}
+                      </small>
+                    </>
+                  ) : (
+                    <button className="go" onClick={() => navigate("models")}>
+                      {L("Установить Multilingual E5", "Install Multilingual E5")} <ArrowRight size={16} />
                     </button>
-                    <small>
-                      {L("В индексе", "Indexed")} · {num(scopeChats.reduce((n, c) => n + c.vectors, 0))}
-                    </small>
-                  </>
-                ) : (
-                  <button className="go" onClick={() => navigate("models")}>
-                    {L("Установить Multilingual E5", "Install Multilingual E5")} <ArrowRight size={16} />
-                  </button>
-                ))}
-            </div>
-          )}
+                  ))}
+              </>
+            )}
+          </div>
+          <SearchFilters
+            expanded={expanded}
+            value={filters}
+            change={(v) => {
+              filter(v);
+              results(undefined);
+              skip(0);
+            }}
+            media={mediaKind}
+            form="library-question"
+          />
           {tab === "voices" && (
             <section className="panel voice-tools">
               <h2>{L("Распознавание голоса", "Speech recognition")}</h2>
@@ -802,7 +830,7 @@ export default function Library({ open, lockVault }: Props) {
               ))}
               {rows.length === 0 && (
                 <Empty>
-                  {semantic && !mediaKind
+                  {semantic && !mediaKind && !scopeChats.some((c) => c.vectors > 0)
                     ? L(
                         "Сначала обновите индекс нужных чатов.",
                         "Update the index for the selected chats first.",
@@ -898,22 +926,40 @@ export default function Library({ open, lockVault }: Props) {
 }
 
 function ChatRange({
-  room,
+  room: items,
   summary,
   open,
   close,
   update,
 }: {
-  room: Stored;
+  room: Stored[];
   summary?: Overview;
   open: (from: string, to: string) => void;
   close: () => void;
-  update: () => void;
+  update?: () => void;
 }) {
-  const { L, num } = useFormat();
+  const { L, num, locale, kinds, duration } = useFormat();
+  const room = {
+    name: items.length > 1 ? L("Сводка по чатам", "Chat summary") + " · " + num(items.length) : items[0].name,
+    first: Math.min(...items.map((c) => c.first)),
+    last: Math.max(...items.map((c) => c.last)),
+    count: items.reduce((n, c) => n + c.count, 0),
+  };
+  const voice = items.reduce((n, c) => n + (c.seconds || 0), 0);
   const [from, start] = useState(isoDay(room.first)),
     [to, end] = useState(isoDay(room.last));
-  const max = Math.max(1, ...(summary?.months.map((m) => m.count) || []));
+  const months = summary?.months || [];
+  const max = Math.max(1, ...months.map((m) => m.count));
+  const last = months.findIndex((m) => m.month === to.slice(0, 7));
+  const oneMonth = from.slice(0, 7) === to.slice(0, 7);
+  const all = from === isoDay(room.first) && to === isoDay(room.last);
+  const selectMonth = (i: number) => {
+    const m = months[i];
+    if (!m) return;
+    const next = new Date(Date.UTC(+m.month.slice(0, 4), +m.month.slice(5), 0));
+    start(isoDay(Math.max(room.first, Date.parse(m.month + "-01"))));
+    end(isoDay(Math.min(next.getTime(), room.last)));
+  };
   return (
     <div className="stack">
       <section className="panel">
@@ -922,27 +968,61 @@ function ChatRange({
           {L("Все чаты", "All chats")}
         </button>
         <h2>{room.name}</h2>
-        <p>
-          {L("Сообщений", "Messages")} · {num(room.count)}
-        </p>
-        <div className="account-bars">
-          {summary?.months.map((m) => (
-            <button
-              title={m.month + " · " + num(m.count)}
+        <dl className="vault-summary">
+          <div>
+            <dt>{L("Сообщения", "Messages")}</dt>
+            <dd>{num(room.count)}</dd>
+          </div>
+          <div>
+            <dt>{L("Авторы", "Authors")}</dt>
+            <dd>{num(summary?.people || 0)}</dd>
+          </div>
+          <div>
+            <dt>{L("Активные дни", "Active days")}</dt>
+            <dd>{num(summary?.days || 0)}</dd>
+          </div>
+          {voice > 0 && (
+            <div>
+              <dt>{L("Голосовые", "Voice notes")}</dt>
+              <dd>{duration(voice)}</dd>
+            </div>
+          )}
+        </dl>
+        <div className="account-bars" style={{ gap: Math.min(3, 140 / months.length) + "px" }}>
+          {months.map((m, i) => (
+            <span
               key={m.month}
-              onClick={() => {
-                const next = new Date(Date.UTC(+m.month.slice(0, 4), +m.month.slice(5), 0));
-                start(isoDay(Math.max(room.first, Date.parse(m.month + "-01"))));
-                end(isoDay(Math.min(next.getTime(), room.last)));
-              }}
+              aria-hidden="true"
+              data-active={
+                all ||
+                (oneMonth && last === i) ||
+                (!oneMonth && from.slice(0, 7) <= m.month && to.slice(0, 7) >= m.month)
+              }
             >
-              <i style={{ height: (m.count / max) * 100 + "%" }} />
-            </button>
+              <i style={{ height: Math.max(1, (m.count / max) * 100) + "%" }} />
+            </span>
           ))}
+          <ChartCursor
+            labels={months.map((m) => monthName(m.month, locale === "ru") + " · " + num(m.count))}
+            index={Math.max(0, last)}
+            change={selectMonth}
+          />
         </div>
         <div className="date-ends">
-          <span>{summary?.months[0]?.month}</span>
-          <span>{summary?.months.slice(-1)[0]?.month}</span>
+          <span>{months[0] && monthName(months[0].month, locale === "ru")}</span>
+          {!all && (
+            <button
+              type="button"
+              className="go"
+              onClick={() => {
+                start(isoDay(room.first));
+                end(isoDay(room.last));
+              }}
+            >
+              {L("Всё время", "All time")}
+            </button>
+          )}
+          <span>{months.length > 1 && monthName(months[months.length - 1].month, locale === "ru")}</span>
         </div>
         <form
           onSubmit={(e) => {
@@ -957,7 +1037,7 @@ function ChatRange({
                 type="date"
                 required
                 min={isoDay(room.first)}
-                max={to}
+                max={to || isoDay(room.last)}
                 value={from}
                 onChange={(e) => start(e.target.value)}
               />
@@ -967,7 +1047,7 @@ function ChatRange({
               <input
                 type="date"
                 required
-                min={from}
+                min={from || isoDay(room.first)}
                 max={isoDay(room.last)}
                 value={to}
                 onChange={(e) => end(e.target.value)}
@@ -976,10 +1056,12 @@ function ChatRange({
           </div>
           <div className="actions">
             <button className="btn primary">{L("Открыть период", "Open period")}</button>
-            <button type="button" className="btn" onClick={update}>
-              <RefreshCcw />
-              {L("Дополнить выгрузкой", "Merge export")}
-            </button>
+            {update && (
+              <button type="button" className="btn" onClick={update}>
+                <RefreshCcw />
+                {L("Дополнить выгрузкой", "Merge export")}
+              </button>
+            )}
           </div>
         </form>
         <p className="note">
@@ -989,16 +1071,30 @@ function ChatRange({
           )}
         </p>
       </section>
-      <Panel title={L("За всё время", "All time")}>
-        <div className="mini-stats">
-          {summary?.top.map((p) => (
-            <div key={p.person}>
-              <span>{p.name}</span>
-              <b>{num(p.count)}</b>
-            </div>
-          ))}
-        </div>
-      </Panel>
+      <div className="archive-grid">
+        <Panel title={L("Авторы за всё время", "All-time authors")}>
+          <div className="mini-stats">
+            {summary?.top.map((p) => (
+              <div key={p.person}>
+                <span dir="auto">{p.name}</span>
+                <b>{num(p.count)}</b>
+              </div>
+            ))}
+          </div>
+        </Panel>
+        <Panel title={L("Типы сообщений за всё время", "All-time message types")}>
+          <div className="mini-stats">
+            {Object.entries(summary?.media || {})
+              .sort((a, b) => b[1] - a[1])
+              .map(([kind, n]) => (
+                <div key={kind}>
+                  <span>{kinds[kind as keyof typeof kinds]}</span>
+                  <b>{num(n)}</b>
+                </div>
+              ))}
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }

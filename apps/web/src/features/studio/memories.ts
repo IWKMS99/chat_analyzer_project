@@ -226,35 +226,64 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
       " ",
     ),
   );
+  const prefix = new Set("у в во с со к ко на по за без для до перед под над про у из от".split(" "));
+  const cache = new Map<string, Map<string, boolean>>();
+  const sentence = (words: string[]) => {
+    const key = words.length <= 18 ? words.join(" ") : "";
+    const cached = key && cache.get(key);
+    if (cached) return cached;
+    const found = new Map<string, boolean>();
+    const addPiece = (s: string, whole = false) => {
+      if (!found.get(s)) found.set(s, whole);
+    };
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (w.length >= 3 && w.length <= 36 && !STOP_WORDS.has(w) && !dangling.has(w))
+        addPiece(w, words.length === 1);
+      if (dangling.has(w)) continue;
+      for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
+        if (dangling.has(words[j]) || words[j].length < 2) continue;
+        const start = j > 0 && prefix.has(words[j - 1]) ? j - 1 : j;
+        const term = words.slice(start, i + 1).join(" ");
+        if (term.length >= 7 && term.length <= 55) addPiece(term, start === 0 && i === words.length - 1);
+      }
+    }
+    if (words.length > 1 && words.length <= 6 && !dangling.has(words[words.length - 1])) {
+      const term = words.join(" ");
+      if (term.length >= 6 && term.length <= 55) addPiece(term, true);
+    }
+    if (key && key.length <= 180 && cache.size < 2800) cache.set(key, found);
+    return found;
+  };
+  const none = new Map<string, boolean>();
   const pieces = (text: string) => {
-    const found = new Set<string>();
+    let result: Map<string, boolean> | undefined,
+      shared = false;
     for (const part of text
       .replace(URL, ".")
       .toLowerCase()
       .split(/[!?.;:\n…]+/u)) {
-      const words = part.match(/\p{L}[\p{L}\p{M}\p{N}]*(?:[-'’]\p{L}[\p{L}\p{M}\p{N}]*)*/gu) || [];
-      for (let i = 0; i < words.length; i++) {
-        const w = words[i];
-        if (w.length >= 3 && w.length <= 36 && !STOP_WORDS.has(w) && !dangling.has(w)) found.add(w);
-        if (dangling.has(w)) continue;
-        for (let j = i - 1; j >= Math.max(0, i - 2); j--) {
-          if (dangling.has(words[j]) || words[j].length < 2) continue;
-          const term = words.slice(j, i + 1).join(" ");
-          if (term.length >= 7 && term.length <= 55) found.add(term);
-        }
+      const words = part.match(/\p{L}[\p{L}\p{M}\p{N}]*(?:[-'’]\p{L}[\p{L}\p{M}\p{N}]*)*/gu);
+      if (!words) continue;
+      const items = sentence(words);
+      if (!result) {
+        result = items;
+        shared = true;
+        continue;
       }
-      if (words.length > 1 && words.length <= 6 && !dangling.has(words[words.length - 1])) {
-        const term = words.join(" ");
-        if (term.length >= 6 && term.length <= 55) found.add(term);
+      if (shared) {
+        result = new Map(result);
+        shared = false;
       }
+      for (const [term, whole] of items) if (!result.get(term)) result.set(term, whole);
     }
-    return found;
+    return result || none;
   };
   const latest = chat.messages[chat.messages.length - 1].time;
   if (!exact) {
     for (const m of chat.messages) {
       if (author && m.person !== author) continue;
-      for (const term of pieces(m.text)) {
+      for (const term of pieces(m.text).keys()) {
         if (candidates.size >= limit && !candidates.has(term)) {
           for (const [k, value] of candidates)
             value === 1 ? candidates.delete(k) : candidates.set(k, value - 1);
@@ -273,6 +302,8 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
     term: string;
     first: Message;
     last: number;
+    lastId: string;
+    whole: number;
     count: number;
     gap: number;
     reappeared?: string;
@@ -289,13 +320,17 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
           ? [exact]
           : []
       : pieces(row.text);
-    for (const term of fields instanceof Set ? fields : new Set(fields)) {
+    if (fields instanceof Map ? !fields.size : !fields.length) continue;
+    const month = monthKey(row.time);
+    for (const term of fields instanceof Map ? fields.keys() : new Set(fields)) {
       if (!hot.has(term)) continue;
       if (!stats.has(term))
         stats.set(term, {
           term,
           first: row,
           last: row.time,
+          lastId: row.id,
+          whole: 0,
           gap: 0,
           count: 0,
           adopted: new Map(),
@@ -303,6 +338,8 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
         });
       const d = stats.get(term)!;
       d.count++;
+      if (fields instanceof Map && fields.get(term)) d.whole++;
+      d.lastId = row.id;
       if (row.time - d.last > d.gap) {
         d.gap = row.time - d.last;
         d.reappeared = row.id;
@@ -310,7 +347,7 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
       d.last = row.time;
       if (!d.adopted.has(row.person)) d.adopted.set(row.person, { id: row.id, time: row.time, count: 0 });
       d.adopted.get(row.person)!.count++;
-      add(d.months, monthKey(row.time));
+      add(d.months, month);
     }
   }
   // A near-identical count for "coffee before" and "coffee before the trip"
@@ -333,6 +370,8 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
       const peak = rankings(v.months, 1)[0];
       return {
         term: v.term,
+        whole: v.whole,
+        lastId: v.lastId,
         first: moment(chat, v.first),
         last: v.last,
         count: v.count,

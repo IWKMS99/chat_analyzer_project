@@ -56,6 +56,15 @@ def test_update_stream_search_and_lock(app, chats):
     assert len(lib.context(lib.find({"query": "Good"})[0]["uid"])) == 3
     assert lib.overview({"chat": chat})["media"] == {"text": 2, "voice": 1}
     assert not lib.page(dict(chat=chat, to="2024-03-01"))["messages"]
+    by_id = [entry["id"] for entry in records.values()]
+    all_chats = lib.overview({"chats": by_id})
+    assert (all_chats["people"], all_chats["days"], all_chats["media"]) == (2, 1, {"text": 3, "voice": 1})
+    assert lib.overview({"chats": [chat, chat]})["months"][0]["count"] == 3
+    with pytest.raises(Problem, match="missing"):
+        lib.overview({"chats": []})
+    assert lib.find({"query": "GOOD", "author": "USER2", "kind": "text", "from": "2025-12-01", "to": "2025-12-01"})
+    assert not lib.find({"query": "GOOD", "kind": "voice"})
+    assert not lib.find({"query": "GOOD", "author": "another"})
     doc = json.loads(chats.read_text(encoding="utf-8-sig"))
     doc["chats"]["list"][0]["messages"][1]["text"] = "Other"
     chats.write_text(json.dumps(doc), encoding="utf-8")
@@ -127,6 +136,8 @@ def test_real_models(app, chats):
     app.library.ingest(chats)
     assert app.models.index({}) == 3
     assert app.models.search({"query": "Где мы собирались поесть?"})[0]["id"] == "1"
+    assert not app.models.search({"query": "кафе", "from": "2026-01-01"})
+    assert len(app.models.search({"query": "кафе", "author": "user2"})) == 1
     assert app.models.transcribe({"language": "en"}) == {"count": 1, "failed": 0}
     tiny = app.library.find({"query": "train station"})[0]
     assert app.models.transcribe({"uid": tiny["uid"], "model": "faster-whisper-small", "language": "en"})["count"] == 1

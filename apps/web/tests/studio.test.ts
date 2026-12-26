@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { demoFile } from "../fixtures/demo";
 import { LocalEngine } from "../src/features/local/engine";
-import { readExport } from "../src/features/local/parser";
+import { readExport, mergeExports } from "../src/features/local/parser";
 import { runStudy } from "../src/features/studio/study";
 import { modes, questions } from "../src/features/studio/questions";
 import { duet, connections, compareChats } from "../src/features/studio/dialogue";
 import { recognition } from "../src/features/studio/recognition";
-import { account, findAcross, voiceNotes } from "../src/features/studio/account";
+import { account, findAcross, voiceNotes, understand } from "../src/features/studio/account";
 import { book, calendar, remember, sayings } from "../src/features/studio/memories";
 import { excerpt } from "../src/features/studio/shared";
 
@@ -211,5 +211,150 @@ describe("stories and archive data", () => {
         expect(c.chat.messages.some((row) => row.id === q.id)).toBe(true);
       }
     }
+  });
+});
+
+describe("overlapping exports and search context", () => {
+  it("combines only equal Telegram identities, updates edits and recalculates gaps", async () => {
+    const room = { id: 42, name: "План", type: "personal_chat" };
+    const original = {
+      ...room,
+      messages: [
+        msg(17, "a", "2025-05-01T08:30:00", "Ранний черновик"),
+        msg(22, "b", "2025-05-01T10:10:00", "Потом"),
+      ],
+    };
+    const revision = {
+      ...room,
+      name: "Готово",
+      messages: [
+        msg(17, "a", "2025-05-01T08:30:00", "Договорились"),
+        msg(19, "a", "2025-05-01T09:20:00", "Приду"),
+      ],
+    };
+    const file = (data: unknown) => new File([JSON.stringify(data)], "result.json");
+    const worker = new LocalEngine();
+    const res = await worker.handle({
+      type: "load",
+      seq: 0,
+      file: file(original),
+      extra: [file(revision), file({ ...original, id: 876 })],
+    });
+    expect(res).toMatchObject({
+      type: "info",
+      info: {
+        chats: [
+          { name: "Готово", count: 3 },
+          { name: "План", count: 2 },
+        ],
+        skipped: 1,
+      },
+    });
+    const [chat] = mergeExports([...(await context(original)).chats, ...(await context(revision)).chats]);
+    expect(chat.messages.map((row) => [row.text, row.starts])).toEqual([
+      ["Договорились", true],
+      ["Приду", false],
+      ["Потом", false],
+    ]);
+    const [known] = mergeExports([
+      ...(await context(original)).chats,
+      ...(await context({ ...original, messages: [{ ...original.messages[0], id: undefined }] })).chats,
+    ]);
+    expect(known.messages).toHaveLength(3);
+    expect(new Set(known.messages.map((m) => m.id)).size).toBe(3);
+    expect(
+      mergeExports([
+        { ...chat, owner: "user1" },
+        { ...chat, owner: "user2" },
+      ]),
+    ).toHaveLength(2);
+    expect(
+      mergeExports([
+        { ...chat, identity: undefined },
+        { ...chat, identity: undefined },
+      ]),
+    ).toHaveLength(2);
+  });
+  it("never assigns a two-author conversation to a stranger or counts another year as silence", async () => {
+    const c = await context();
+    const a = account(c, { year: 2024 });
+    expect(a.inactive).toEqual([]);
+    c.chats[0].names = new Map([
+      ["user123", "A"],
+      ["Лия", "B"],
+    ]);
+    const asOther = account(c, { person: "Ира" });
+    expect(asOther.frames[0].ranks.map((x) => x.name).sort()).toEqual(["A", "B"]);
+    c.chats[1].owner = "user999";
+    expect(account(c, {})).toMatchObject({ multipleOwners: true, owner: undefined, sent: 0 });
+  });
+  it("recognises month words, not matching substrings, and requires the topic of a link", async () => {
+    expect(understand("В мае?")).toMatchObject({ month: 5, terms: [] });
+    expect(understand("Что было 1 мая 2025?")).toMatchObject({ month: 5, year: "2025", terms: [] });
+    for (const term of ["майка", "мартин", "tomayto", "смайлик", "Смартфон", "маяк"])
+      expect(understand(term).month).toBe(0);
+    const c = await context();
+    expect(findAcross(c, { query: "Найди ссылку на афишу" }).total).toBe(0);
+    expect(findAcross(c, { query: "Найди ссылки" }).total).toBe(1);
+    expect(
+      findAcross(c, {
+        query: "",
+        author: "лИ",
+        from: "2024-02-10",
+        to: "2024-02-10",
+        kind: "voice",
+      }).rows.map((x) => x.message.id),
+    ).toEqual(["5"]);
+  });
+});
+
+describe("inactive periods and complete sayings", () => {
+  it("keeps silent months in a timeline but not the active-day count", async () => {
+    const c = await context({
+      messages: [
+        msg(1, "Илья", "2024-12-22", "Снова за туманом"),
+        msg(2, "Луна", "2025-03-02", "Снова за туманом!", { reply_to_message_id: 1 }),
+      ],
+    });
+    const summary = account(c, {});
+    expect(summary.frames.map((f) => f.count)).toEqual([1, 0, 0, 1]);
+    expect(summary.days).toBe(2);
+    expect(duet(c, { a: "Илья", b: "Луна" }).months.map((m) => m.counts)).toEqual([
+      [1, 0],
+      [0, 0],
+      [0, 0],
+      [0, 1],
+    ]);
+    expect(connections(c, {}).frames.map((f) => f.month)).toEqual([
+      "2024-12",
+      "2025-01",
+      "2025-02",
+      "2025-03",
+    ]);
+    const data = recognition(c, {});
+    expect(data.daily.reduce((a, b) => a + b, 0)).toBe(2);
+    expect(data.density.reduce((a, b) => a + b, 0)).toBe(2);
+    expect(data.peakHours.reduce((a, b) => a + b, 0)).toBe(data.peak);
+    expect(data.leader).toBeUndefined();
+  });
+  it("keeps one count per message, preserves prepositions and both ends of a phrase", async () => {
+    const c = await context({
+      messages: [
+        msg(1, "А", "2025-05-02", "У входа в парк! У входа в парк!"),
+        msg(2, "Б", "2025-05-03", "У входа в парк?"),
+        msg(3, "Б", "2025-05-03", "У входа в парк. Пойдём домой."),
+        msg(4, "А", "2025-08-02", "У входа в парк"),
+      ],
+    });
+    const found = sayings(c, {});
+    expect(found.find((r) => r.term === "у входа в парк")).toMatchObject({
+      whole: 4,
+      count: 4,
+      people: 2,
+      first: { id: "1" },
+      lastId: "4",
+      returnId: "4",
+    });
+    expect(found.find((r) => r.term === "входа в парк")).toBeUndefined();
   });
 });

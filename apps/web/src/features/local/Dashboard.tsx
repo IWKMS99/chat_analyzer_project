@@ -305,7 +305,7 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
           <button
             className="btn export"
             disabled={!r?.total}
-            aria-label={L("Скачать отчёт", "Download report")}
+            aria-label={L("Экспорт отчёта", "Export report")}
             onClick={() => show("export")}
           >
             <Download />

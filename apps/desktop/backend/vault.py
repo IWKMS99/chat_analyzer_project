@@ -111,11 +111,28 @@ def where_chat(data, alias=""):
     chat = data.get("chat")
     if isinstance(chat, int) and chat > 0:
         return f"{alias}chat=?", (chat,)
+    if "chats" in data:
+        keys = data["chats"]
+        if not isinstance(keys, list) or not keys or not all(type(n) is int and n > 0 for n in keys):
+            raise Problem("missing")
+        # A single bound JSON array avoids SQLite's host parameter limit.
+        return f"{alias}chat IN (SELECT value FROM json_each(?))", (json.dumps(keys),)
     return "1", ()
+
+
+def fold(value):
+    return (value or "").casefold().replace("ё", "е")
 
 
 def bounds(data):
     where, args = where_chat(data)
+    if data.get("kind") in ("photo", "voice", "video", "sticker", "text", "file", "other"):
+        where += " AND kind=?"
+        args += (data["kind"],)
+    author = fold(string(data.get("author"))[:128]).strip()
+    if author:
+        where += " AND (instr(fold(sender),?)>0 OR fold(person)=?)"
+        args += (author, author)
     for key, op, add in (("from", ">=", 0), ("to", "<", 86400000)):
         if data.get(key):
             stamp = datetime.strptime(data[key], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000
@@ -185,6 +202,7 @@ class Library:
                 raise Problem("cipher")
             # No PRAGMA bind parameters. Quote single quotes and reject NUL above.
             db.execute("PRAGMA key='" + password.replace("'", "''") + "'")
+            db.create_function("fold", 1, fold, deterministic=True)
             db.execute("PRAGMA temp_store=MEMORY")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA secure_delete=ON")
@@ -349,6 +367,7 @@ class Library:
     def overview(self, data):
         where, args = bounds(data)
         db = self.db
+        self.progress("summary", 0, 4)
         series = db.execute(
             f"""SELECT strftime('%Y-%m',stamp/1000,'unixepoch') AS month,
                                count(*) AS count, count(distinct person) AS people
@@ -356,16 +375,27 @@ class Library:
             args,
         )
         months = [dict(row) for row in series]
+        self.progress("summary", 1, 4)
         ranks = db.execute(
             f"""SELECT person,max(sender) AS name,count(*) AS count
                                FROM msgs INDEXED BY by_summary WHERE {where} GROUP BY person ORDER BY count DESC LIMIT 20""",
             args,
         )
         top = [dict(row) for row in ranks]
+        self.progress("summary", 2, 4)
         media = db.execute(
             f"SELECT kind,count(*) AS count FROM msgs INDEXED BY by_summary WHERE {where} GROUP BY kind", args
         )
-        return {"months": months, "top": top, "media": dict(media)}
+        by_kind = dict(media)
+        self.progress("summary", 3, 4)
+        counts = db.execute(
+            f"""SELECT count(distinct person) AS people,
+                   count(distinct CAST(stamp/86400000 AS INTEGER)) AS days
+                   FROM msgs INDEXED BY by_summary WHERE {where}""",
+            args,
+        ).fetchone()
+        self.progress("summary", 4, 4)
+        return {"months": months, "top": top, "media": by_kind, **dict(counts)}
 
     def remove(self, chat):
         with self.db:
@@ -411,9 +441,6 @@ class Library:
         question = string(data.get("query"))[:512]
         tokens = re.findall(r"[^\W_]+", question, re.UNICODE)[:15]
         offset = min(1000000, max(0, int(data.get("offset", 0))))
-        if data.get("kind") in ("photo", "voice"):
-            where += " AND kind=?"
-            args += (data["kind"],)
         if tokens:
             terms = " AND ".join(f'"{t}"*' for t in tokens)
             sql_text = f"""SELECT m.* FROM phrases f JOIN msgs m ON f.rowid=m.uid

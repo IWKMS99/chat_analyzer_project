@@ -71,10 +71,11 @@ impl Engine {
         if guard.is_none() {
             *guard = Some(self.start(app)?);
         }
-        if self
-            .send(&serde_json::to_vec(&request).map_err(|_| "operation")?)
-            .is_err()
-        {
+        let serialized = serde_json::to_vec(&request).map_err(|_| "operation")?;
+        if serialized.len() >= 1_048_576 {
+            return Err("range".into());
+        }
+        if self.send(&serialized).is_err() {
             *guard = None;
             return Err("engine".into());
         }

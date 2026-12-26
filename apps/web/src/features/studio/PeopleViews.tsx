@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { ArrowRight, ArrowLeftRight, ChevronDown } from "lucide-react";
 import { useFormat, Empty, Panel, Avatar } from "../local/ui";
-import { useStudy, useStudio, Loading, Playback, MonthAxis, monthName } from "./session";
+import { useStudy, useStudio, Loading, Playback, ChartCursor, MonthAxis, monthName } from "./session";
 import { initials } from "./shared";
 import { placeNetwork } from "./network";
 
@@ -160,20 +160,21 @@ export function Duet() {
                 </span>
               ))}
             </div>
-            <div className="monthly-bars">
-              {data.months.map((m, i) => (
-                <button
-                  key={m.month}
-                  title={m.month + " · " + m[monthField].join(" / ")}
-                  aria-label={m.month + " · " + m[monthField].join(" / ")}
-                  aria-pressed={m === selected}
-                  onClick={() => select(i)}
-                >
+            <div className="monthly-bars" style={{ gap: Math.min(5, 84 / data.months.length) + "px" }}>
+              {data.months.map((m) => (
+                <span key={m.month} data-active={m === selected} aria-hidden="true">
                   {[1, 0].map((j) => (
                     <i key={j} style={{ height: (m[monthField][j] / maxMonthly) * 100 + "%" }} />
                   ))}
-                </button>
+                </span>
               ))}
+              <ChartCursor
+                labels={data.months.map(
+                  (m) => monthName(m.month, locale === "ru") + " · " + m[monthField].map(num).join(" / "),
+                )}
+                index={data.months.indexOf(selected)}
+                change={select}
+              />
             </div>
             <MonthAxis months={data.months.map((m) => m.month)} />
             {selected && (
@@ -382,7 +383,13 @@ export function Network() {
                 role="button"
                 aria-pressed={selected}
                 tabIndex={0}
-                aria-label={node.name + " · " + num(counts[i])}
+                aria-label={
+                  (p.hub && !graph.dense ? "" : initials(node.name) + " ") +
+                  node.name +
+                  " · " +
+                  num(counts[i]) +
+                  L(" сообщ.", " messages")
+                }
                 onClick={() => set(node.id)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -404,14 +411,16 @@ export function Network() {
                   textAnchor="middle"
                   y="5"
                   fontWeight="600"
-                  fontSize={small ? 12 : 14}
+                  fontSize={p.hub ? (small ? 11 : 13) : small ? 12 : 14}
+                  aria-hidden="true"
                   fill={selected || p.hub ? "var(--surface)" : "var(--ink)"}
                 >
-                  {initials(node.name)}
+                  {p.hub && !graph.dense ? shortName(node.name, small ? 5 : 7) : initials(node.name) + " "}
                 </text>
-                {!graph.dense && (
+                {!graph.dense && !p.hub && (
                   <text
                     textAnchor="middle"
+                    aria-hidden="true"
                     y={p.labelBelow ? p.r + 18 : -p.r - 9}
                     fontWeight="550"
                     fontSize={small ? 13 : 15}
@@ -439,8 +448,8 @@ export function Network() {
           </summary>
           <p>
             {L(
-              "Стрелка направлена к тому, кому ответили. Чем она толще, тем больше ответов. Размер круга зависит от числа сообщений за всё время. Нажмите на участника, чтобы увидеть его связи.",
-              "Arrows point to the recipient. Thicker lines mean more replies. Circle size reflects all-time message volume. Select someone for a closer look.",
+              "Сначала видны самые частые связи. Стрелка направлена к тому, кому ответили. Чем она толще, тем больше ответов. Размер круга зависит от числа сообщений за всё время. Нажмите на участника, чтобы увидеть его связи.",
+              "The strongest links are visible first. Arrows point to the recipient. Thicker lines mean more replies. Circle size reflects all-time message volume. Select someone for a closer look.",
             )}
           </p>
           {groups.length > 1 && (

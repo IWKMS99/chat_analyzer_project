@@ -7,6 +7,7 @@ import {
   LOVE,
   DAY,
   monthKey,
+  monthEntries,
   hour,
   nameOf,
   span,
@@ -143,7 +144,21 @@ export function duet({ chat }: Source, args: { a: string; b: string } & Dates) {
         0,
       )
     : null;
-  return { people, months: Array.from(months.values()), jointDays, overlap, longest, breakId };
+  return {
+    people,
+    months: monthEntries(months, (month) => ({
+      month,
+      counts: [0, 0],
+      starts: [0, 0],
+      replies: [0, 0],
+      questions: [0, 0],
+      voice: [0, 0],
+    })).map(([, data]) => data),
+    jointDays,
+    overlap,
+    longest,
+    breakId,
+  };
 }
 
 export function connections({ chat }: Source, { focus, limit = 22 }: { focus?: string; limit?: number }) {
@@ -192,7 +207,10 @@ export function connections({ chat }: Source, { focus, limit = 22 }: { focus?: s
     total: totals.size,
     nodes: active.map((id) => ({ id, name: nameOf(chat, id), count: totals.get(id) || 0 })),
     edges: selected,
-    frames: Array.from(perMonth, ([month, values]) => ({
+    frames: monthEntries(perMonth, () => ({
+      counts: new Map<string, number>(),
+      edges: new Map<string, number>(),
+    })).map(([month, values]) => ({
       month,
       counts: active.map((id) => values.counts.get(id) || 0),
       edges: Array.from(values.edges, ([index, count]) => [Number(index), count]),

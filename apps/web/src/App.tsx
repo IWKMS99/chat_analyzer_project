@@ -9,6 +9,8 @@ import {
   CircleHelp,
   ChevronDown,
   Server,
+  FolderLock,
+  Archive as ArchiveIcon,
   ShieldCheck,
   Languages,
   Upload,
@@ -34,9 +36,17 @@ const DesktopLibrary = desktop ? lazy(() => import("./features/library/Library")
 function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> }) {
   const { page, go, analysisId, setAnalysisId } = navigation;
   const { locale, setLocale, L } = useI18n();
-  const [dark, setDark] = useState(() => preference("theme") === "dark");
+  const [dark, setDark] = useState(
+    () =>
+      (preference("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) ===
+      "dark",
+  );
   const [dialog, show] = useState<"open" | "help" | "chats" | "clear" | "menu" | null>(null);
   const [drag, dragging] = useState(false);
+  const [question, setQuestion] = useState<string>();
+  useEffect(() => {
+    if (page !== "library") setQuestion(undefined);
+  }, [page]);
   const server = page === "server";
   const library = page === "library";
   const archive = useArchive(server || library);
@@ -48,8 +58,19 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
   const group = groupFor(page);
   const common = ["overview", "activity", "people", "language", "compare", "messages"].includes(page);
   const close = () => show(null);
+  const allChats = group === "account";
+  const searchLabel = allChats
+    ? L("Поиск по архиву", "Search archive")
+    : L("Поиск сообщений", "Search messages");
+  function quickSearch() {
+    go(allChats ? "across" : "messages");
+    requestAnimationFrame(() =>
+      document.getElementById(allChats ? "across-search" : "message-search")?.focus(),
+    );
+  }
   const guard = useLibraryGuard(() => {
     close();
+    setQuestion(undefined);
     if (selection?.library || loading) {
       archive.reset();
       go("library");
@@ -75,8 +96,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
         return;
       if (e.key === "/" && !server && !library) {
         e.preventDefault();
-        go("messages");
-        requestAnimationFrame(() => document.getElementById("message-search")?.focus());
+        quickSearch();
       }
     };
     window.addEventListener("keydown", key);
@@ -116,7 +136,8 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
       <button
         className="locale"
         onClick={() => setLocale(locale === "ru" ? "en" : "ru")}
-        aria-label={L("Switch to English", "Переключить на русский")}
+        aria-label={L("RU · Switch to English", "EN · Переключить на русский")}
+        title={L("Switch to English", "Переключить на русский")}
       >
         <Languages />
         {locale.toUpperCase()}
@@ -202,28 +223,36 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
           >
             <Menu />
           </button>
-          <button
-            className="scope"
-            onClick={() => (server ? go("server") : library ? go("library") : show("chats"))}
-          >
-            {server ? <Server /> : <Send />}
-            <span>{server ? titles.server : library ? titles.library : chat?.name || "Chat Analyzer"}</span>
-            {!server && !library && selection?.demo && <small>{L("Демо", "Demo")}</small>}
-            {!server && !library && <ChevronDown size={16} />}
-          </button>
+          {server || library ? (
+            <div className="scope scope-label">
+              {server ? <Server /> : <FolderLock />}
+              <span>{server ? titles.server : titles.library}</span>
+            </div>
+          ) : (
+            <button className="scope" onClick={() => show("chats")}>
+              {allChats ? <ArchiveIcon /> : <Send />}
+              <span>
+                {allChats
+                  ? L("Открытые чаты", "Loaded chats") +
+                    " · " +
+                    (info?.chats.filter((c) => c.count).length || 0)
+                  : chat?.name || "Chat Analyzer"}
+              </span>
+              {selection?.demo && <small>{L("Демо", "Demo")}</small>}
+              <ChevronDown size={16} />
+            </button>
+          )}
           <div className="top-tools">
             {!server && !library && (
               <button
                 className="quick-search"
-                aria-label={L("Найти сообщение", "Search messages")}
-                onClick={() => {
-                  go("messages");
-                  requestAnimationFrame(() => document.getElementById("message-search")?.focus());
-                }}
+                aria-label={searchLabel}
+                aria-keyshortcuts="/"
+                onClick={quickSearch}
               >
                 <Search />
-                <span>{L("Поиск сообщений", "Search messages")}</span>
-                <kbd>/</kbd>
+                <span>{searchLabel}</span>
+                <kbd aria-hidden="true">/</kbd>
               </button>
             )}
             {desktop && guard.state === "open" && !library && (
@@ -253,6 +282,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                 <p role="status">{L("Блокируем библиотеку…", "Locking library…")}</p>
               ) : (
                 <DesktopLibrary
+                  initialQuestion={question}
                   open={(file) => open(file, undefined, undefined, true)}
                   lockVault={guard.lock}
                 />
@@ -323,6 +353,10 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
               ) : (
                 selection && (
                   <StudioProvider
+                    librarySearch={(value) => {
+                      setQuestion(value);
+                      go("library");
+                    }}
                     drafts={drafts}
                     archive={archive}
                     selection={selection}

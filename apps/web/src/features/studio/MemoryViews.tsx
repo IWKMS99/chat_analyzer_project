@@ -3,7 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Dices, Search } from "lucide-rea
 import { useFormat, isoDay, DAY, Empty, Panel, Pager, pad } from "../local/ui";
 import type { Milestone } from "./memories";
 import { MonthAxis, Loading, monthName, useStudio, useStudy, Transcript, smallText } from "./session";
-import { cut } from "./shared";
+import { cut, monthEntries } from "./shared";
 
 export function CalendarView() {
   const { L, num, date, locale, weekdays } = useFormat(),
@@ -272,11 +272,19 @@ export function PhraseView() {
       return result
         .filter((p) => p.monthly.length > 1 && p.above / p.count > 0.5)
         .sort((a, b) => b.above / b.count - a.above / a.count);
-    return result.filter((p) =>
-      filter === "words" ? !p.term.includes(" ") : p.term.includes(" ") && p.people >= 2,
-    );
+    if (filter === "words") return result.filter((p) => !p.term.includes(" "));
+    return result
+      .filter((p) => p.term.includes(" ") && p.people >= 2)
+      .sort((a, b) => b.count + b.whole - (a.count + a.whole));
   }, [result, q, filter]);
   const active = list.find((p) => p.term === key) || list[offset];
+  const timeline = useMemo(
+    () =>
+      monthEntries(new Map(active?.monthly.map((x) => [x.month, x.count]) || []), () => 0).map(
+        ([month, count]) => ({ month, count }),
+      ),
+    [active],
+  );
   return (
     <div className="stack">
       <form
@@ -429,8 +437,8 @@ export function PhraseView() {
             {active.monthly.length > 1 && (
               <>
                 <h3>{L("По месяцам", "By month")}</h3>
-                <div className="phrase-series">
-                  {active.monthly.map((m) => (
+                <div className="phrase-series" style={{ gap: Math.min(5, 85 / timeline.length) + "px" }}>
+                  {timeline.map((m) => (
                     <div
                       key={m.month}
                       title={monthName(m.month, locale === "ru") + " · " + m.count}
@@ -438,7 +446,7 @@ export function PhraseView() {
                     />
                   ))}
                 </div>
-                <MonthAxis months={active.monthly.map((m) => m.month)} />
+                <MonthAxis months={timeline.map((m) => m.month)} />
                 <p className="note">
                   {L("Пик", "Peak")} · {monthName(active.peak, locale === "ru")} · {num(active.above)}
                 </p>
@@ -450,8 +458,17 @@ export function PhraseView() {
                 <ArrowRight size={14} />
               </button>
             )}
+            {active.first.id !== active.lastId && (
+              <button className="go last-use" onClick={() => inspect(active.lastId)}>
+                {L("Последнее упоминание", "Last mentioned")} · {date(active.last, true)}
+                <ArrowRight size={14} />
+              </button>
+            )}
             <h3>{L("Кто и когда впервые написал", "First use by author")}</h3>
             <div className="adoption">
+              {active.people > active.adopted.length && (
+                <p className="note">{L("Первые 60 авторов", "First 60 authors")}</p>
+              )}
               {active.adopted.map((p) => (
                 <button key={p.person} onClick={() => inspect(p.id)}>
                   <span>{p.name}</span>

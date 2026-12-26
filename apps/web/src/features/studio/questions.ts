@@ -40,23 +40,36 @@ export function questions({ chat }: Source, options: QuizOptions) {
     for (let i = 0; i < count; i++) subset.push(items[Math.floor(random() * items.length)]);
     return subset;
   }
-  const banned = options.exclude.map((w) => w.trim().toLowerCase()).filter(Boolean);
+  const normal = (s: string) =>
+    s.normalize("NFKC").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
+  const banned = options.exclude.map(normal).filter(Boolean);
   const muted = new Set(options.muted);
   const sensitive =
-    /(?:https?:|www\.|t\.me\/|@|(?:\d[\s().-]*){6,}|(?:[a-z0-9-]+\.)+(?:com|ru|org|net|io|me|app|рф|dev)\b)/iu;
-  const safe = (value: string) =>
-    !banned.some((w) => value.toLowerCase().includes(w)) && (!options.hideLinks || !sensitive.test(value));
+    /(?:https?:|www\.|t\.me\/|@|(?:\d[\s().-]*){6,}|(?:[\p{L}\d-]+\.)+[\p{L}]{2,}(?:[/?#]|\s|$|[.,!?]))/iu;
+  const safe = (value: string) => {
+    const label = value.normalize("NFKC");
+    if (banned.length) {
+      const text = normal(label);
+      if (banned.some((w) => text.includes(w))) return false;
+    }
+    if (!options.hideLinks) return true;
+    if (!/[.:@]/u.test(label) && !/\d(?:[^\d]*\d){5}/u.test(label)) return true;
+    return !sensitive.test(label);
+  };
+  const blocked = new Set(muted);
+  for (const [id, name] of chat.names) if (!safe(name || id)) blocked.add(id);
   const ok = (m: Message) =>
-    !muted.has(m.person) &&
+    !blocked.has(m.person) &&
     m.text.trim().length >= 5 &&
     m.text.length <= 175 &&
     safe(m.text) &&
-    safe(chat.names.get(m.person) || m.person) &&
     (!options.hideLinks || !m.links?.length);
   const rows = chat.messages,
     eligible: number[] = [],
     labels = new Map<string, string>(),
     terms = new Map<string, Map<string, number>>();
+  const globalCounts = new Map<string, number>();
+  const needWords = options.mode === "mix" || options.mode === "origin" || options.mode === "style";
   const origins = new Map<string, { first: number; authors: Set<string> }>(),
     reactions = new Set<string>();
   const existing = new Set<string>(),
@@ -67,11 +80,14 @@ export function questions({ chat }: Source, options: QuizOptions) {
   const dates = new Set<string>();
   for (let i = 0; i < rows.length; i++) {
     const m = rows[i];
-    const normalized = m.text.trim().toLowerCase();
-    if (existing.has(normalized)) repeated.add(normalized);
-    else existing.add(normalized);
+    if (m.text.length <= 350) {
+      const normalized = normal(m.text);
+      if (existing.has(normalized)) repeated.add(normalized);
+      else existing.add(normalized);
+    }
     if (!ok(m)) {
-      if (outside.size < 50000) for (const t of wordsOf(m.text)) if (!origins.has(t)) outside.add(t);
+      if (needWords && outside.size < 50000)
+        for (const t of wordsOf(m.text)) if (!origins.has(t)) outside.add(t);
       continue;
     }
     if (!firstBy.has(m.person)) firstBy.set(m.person, m);
@@ -81,16 +97,22 @@ export function questions({ chat }: Source, options: QuizOptions) {
     dates.add(dateKey(m.time));
     for (const item of m.breakdown || [])
       if (!/^\d+$/.test(item.label) && item.label !== "custom") reactions.add(item.label);
+    if (!needWords) continue;
     if (!terms.has(m.person)) terms.set(m.person, new Map());
     const counted = terms.get(m.person)!;
-    if (counted.size < 2400) {
-      for (const token of wordsOf(m.text)) {
-        if (banned.some((w) => token.includes(w))) continue;
+    // The per-person cap bounds vocabulary memory, never first appearances.
+    for (const token of wordsOf(m.text)) {
+      if (banned.length && banned.some((w) => normal(token).includes(w))) continue;
+      if (
+        (counted.has(token) || counted.size < 2400) &&
+        (globalCounts.has(token) || globalCounts.size < 100000)
+      ) {
         add(counted, token);
-        if (!origins.has(token) && origins.size < 40000) origins.set(token, { first: i, authors: new Set() });
-        const org = origins.get(token);
-        if (org && org.authors.size < 3) org.authors.add(m.person);
+        add(globalCounts, token);
       }
+      if (!origins.has(token) && origins.size < 40000) origins.set(token, { first: i, authors: new Set() });
+      const org = origins.get(token);
+      if (org && org.authors.size < 3) org.authors.add(m.person);
     }
   }
   const names = Array.from(labels.keys());
@@ -124,7 +146,9 @@ export function questions({ chat }: Source, options: QuizOptions) {
     note = "",
     real?: string,
   ) {
-    const alternatives = shuffled([...new Set(other)].filter((o) => !!o && o !== solution)).slice(0, 3);
+    const distinct = new Map(other.map((value) => [normal(value), value]));
+    distinct.delete(normal(solution));
+    const alternatives = shuffled([...distinct.values()].filter(Boolean)).slice(0, 3);
     if (
       !solution ||
       !alternatives.length ||
@@ -164,7 +188,7 @@ export function questions({ chat }: Source, options: QuizOptions) {
       text = m.text.trim(),
       by = labels.get(m.person)!;
     const others = () => sample(picks, 24).map((i) => rows[i]);
-    if (["author", "date", "next", "reaction"].includes(mode) && repeated.has(text.toLowerCase())) continue;
+    if (["author", "date", "next", "reaction"].includes(mode) && repeated.has(normal(text))) continue;
     if (mode === "author") ask(mode, m, text, by, sample(authors, 16));
     if (mode === "finish" || mode === "truth") {
       const parts = endings(m);
@@ -173,7 +197,12 @@ export function questions({ chat }: Source, options: QuizOptions) {
         end = parts[parts.length - 1];
       const choices = others()
         .map((r) => endings(r).pop()!)
-        .filter((x) => x !== end && !existing.has((head + " " + x).toLowerCase()));
+        .filter(
+          (x) =>
+            normal(x) !== normal(end) &&
+            head.length + x.length < 175 &&
+            !existing.has(normal(head + " " + x)),
+        );
       if (mode === "finish") ask(mode, m, head + " …", end, choices, "", text);
       else if (choices.length) {
         const real = random() < 0.5;
@@ -209,9 +238,21 @@ export function questions({ chat }: Source, options: QuizOptions) {
     if (mode === "style") {
       const id = profiles.pop();
       if (!id) continue;
-      const words = rankings(terms.get(id)!, 6).map((w) => w.label);
+      // Frequency alone makes common group vocabulary indistinguishable.
+      // Reward repeated words concentrated on one author. Avoid distractors
+      // who actually use the entire proposed vocabulary more frequently.
+      const mine = terms.get(id)!;
+      const distinctive = new Map<string, number>();
+      for (const [word, count] of mine) {
+        const overall = globalCounts.get(word) || count;
+        distinctive.set(word, Math.log2(1 + count) * (count / (overall + 1)));
+      }
+      const words = rankings(distinctive, 5).map((w) => w.label);
+      const others = sample(names, 18)
+        .filter((who) => who !== id && words.some((w) => (terms.get(who)?.get(w) || 0) < mine.get(w)!))
+        .map((who) => labels.get(who)!);
       const first = firstBy.get(id)!;
-      if (words.length >= 3) ask(mode, first, words.join(" · "), labels.get(id)!, sample(authors, 15));
+      if (words.length >= 3) ask(mode, first, words.join(" · "), labels.get(id)!, others);
     }
     if (mode === "origin") {
       const first = firsts.pop();

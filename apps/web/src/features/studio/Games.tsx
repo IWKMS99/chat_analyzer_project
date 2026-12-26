@@ -25,7 +25,7 @@ function useGameNames() {
   return { names, answer };
 }
 type Score = { name: string; points: number; streak: number; best: number; right: number; played: number };
-type Screen = "setup" | "preview" | "play" | "finish";
+type Screen = "setup" | "preview" | "quick" | "play";
 const mixSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 export function Games() {
@@ -55,7 +55,7 @@ export function Games() {
       host.split(",")[i]?.trim().slice(0, 24) ||
       (playerCount === 1 ? L("Вы", "You") : L("Игрок ", "Player ") + (i + 1)),
   );
-  const build = () => {
+  const build = (quick = false) => {
     set({
       mode,
       rounds: rounds * playerCount,
@@ -68,7 +68,7 @@ export function Games() {
       seed: mixSeed(),
     });
     disable([]);
-    show("preview");
+    show(quick ? "quick" : "preview");
   };
   const filtered = (result?.deck || []).filter((_, i) => !omit.includes(i));
   const usable = Math.floor(filtered.length / players.length) * players.length;
@@ -79,6 +79,16 @@ export function Games() {
     });
     show("play");
   };
+  useEffect(() => {
+    if (screen === "quick" && result) {
+      if (usable > 0) begin();
+      else show("preview");
+    }
+  }, [screen, result]);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [screen, settings?.seed]);
+  if (screen === "quick") return <Loading />;
   if (screen === "play" && session)
     return (
       <RoundBoard
@@ -86,7 +96,7 @@ export function Games() {
         {...session}
         seconds={seconds}
         setup={() => show("setup")}
-        again={build}
+        again={() => build(players.length === 1)}
       />
     );
   if (screen === "preview")
@@ -139,7 +149,7 @@ export function Games() {
               <Play />
               {L("Начать игру", "Start game")} · {num(usable)}
             </button>
-            <button className="btn" onClick={build}>
+            <button className="btn" onClick={() => build()}>
               <RefreshCw />
               {L("Другие вопросы", "Shuffle")}
             </button>
@@ -161,6 +171,16 @@ export function Games() {
       </Panel>
       <section className="panel game-setup">
         <h2>{L("Партия", "Round setup")}</h2>
+        <label className="form-label compact-mode">
+          {L("Режим игры", "Game mode")}
+          <select className="field" value={mode} onChange={(e) => choose(e.target.value as typeof mode)}>
+            {(["mix", ...modes] as const).map((id) => (
+              <option key={id} value={id}>
+                {id === "mix" ? L("Всё вперемешку", "Mixed round") : names[id]}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="game-fields">
           <label>
             {L("Игроки", "Players")}
@@ -173,7 +193,7 @@ export function Games() {
             </select>
           </label>
           <label>
-            {L("Вопросов каждому", "Turns each")}
+            {playerCount === 1 ? L("Вопросы", "Questions") : L("Каждому", "Turns each")}
             <select className="field" value={rounds} onChange={(e) => setRounds(+e.target.value)}>
               {[3, 5, 10, 15].map((n) => (
                 <option key={n}>{n}</option>
@@ -185,7 +205,7 @@ export function Games() {
             <select className="field" value={seconds} onChange={(e) => setSeconds(+e.target.value)}>
               {[0, 10, 20, 30, 60].map((n) => (
                 <option key={n} value={n}>
-                  {n ? n + L(" сек.", " sec") : L("Без таймера", "No timer")}
+                  {n ? n + L(" сек.", " sec") : L("Без лимита", "No limit")}
                 </option>
               ))}
             </select>
@@ -205,7 +225,7 @@ export function Games() {
           </label>
         )}
         <label className="form-label">
-          {L("Исключить слова и темы", "Exclude words and topics")}
+          {L("Пропустить сообщения со словами", "Skip messages containing")}
           <input
             className="field"
             value={exclude}
@@ -220,7 +240,7 @@ export function Games() {
         </label>
         <details className="explain">
           <summary>
-            {L("Исключить участников", "Exclude participants")}
+            {L("Исключить авторов", "Exclude authors")}
             {muted.length ? " · " + muted.length : ""}
           </summary>
           <div className="muted-people">
@@ -240,15 +260,28 @@ export function Games() {
         </details>
         <p className="privacy-note">
           <ShieldCheck />
-          {L(
-            "Сначала вы увидите все вопросы и сможете убрать личные. Не включайте демонстрацию экрана до начала игры.",
-            "Review and remove private questions before you start sharing your screen.",
-          )}
+          {playerCount === 1
+            ? L(
+                "Если кто-то видит ваш экран, сначала проверьте вопросы.",
+                "Review the questions first if anyone can see your screen.",
+              )
+            : L(
+                "Сначала вы увидите все вопросы и сможете убрать личные. Не включайте демонстрацию экрана до начала игры.",
+                "Review and remove private questions before you start sharing your screen.",
+              )}
         </p>
-        <button className="btn primary" onClick={build}>
-          <Eye />
-          {L("Проверить вопросы", "Review questions")}
-        </button>
+        <div className="game-actions">
+          {playerCount === 1 && (
+            <button className="btn primary" onClick={() => build(true)}>
+              <Play />
+              {L("Начать игру", "Start game")}
+            </button>
+          )}
+          <button className={playerCount === 1 ? "btn" : "btn primary"} onClick={() => build()}>
+            <Eye />
+            {L("Проверить вопросы", "Review questions")}
+          </button>
+        </div>
       </section>
     </div>
   );
@@ -346,6 +379,11 @@ function RoundBoard({
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
   }, [r, chosen]);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chosen !== undefined) resultRef.current?.scrollIntoView({ block: "nearest" });
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }, [i, chosen]);
   function advance() {
     settled.current = false;
     choose(undefined);
@@ -412,7 +450,14 @@ function RoundBoard({
         </div>
       ) : (
         <>
-          {!!seconds && <progress className="full-progress" value={time} max={seconds} />}
+          {!!seconds && (
+            <progress
+              aria-label={L("Время на ответ", "Time left")}
+              className="full-progress"
+              value={time}
+              max={seconds}
+            />
+          )}
           <div className="prompt">
             <h2>{names[r.mode]}</h2>
             <blockquote dir="auto">{r.text}</blockquote>
@@ -433,7 +478,7 @@ function RoundBoard({
             ))}
           </div>
           {chosen !== undefined ? (
-            <div className="answer-result" role="status">
+            <div className="answer-result" ref={resultRef} role="status">
               <div>
                 <strong>
                   {chosen === r.correct

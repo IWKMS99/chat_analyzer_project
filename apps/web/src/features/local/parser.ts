@@ -15,6 +15,7 @@ export interface Message extends Omit<Row, "reply"> {
   starts: boolean;
   links?: string[];
   path?: string;
+  generatedId?: boolean;
 }
 
 export interface Chat {
@@ -135,7 +136,8 @@ function parseChat(name: string, entries: unknown[]): Chat {
     const text = textContent(item.text ?? item.text_entities);
     const kind = media(item);
     if (kind === "text" && !text.trim()) continue;
-    const messageId = id(item.id) || `row:${i}`;
+    const originalId = id(item.id);
+    const messageId = originalId || `row:${i}`;
     if (ids.has(messageId)) continue;
     ids.add(messageId);
     if (sender || !names.has(person)) names.set(person, sender || person);
@@ -150,7 +152,8 @@ function parseChat(name: string, entries: unknown[]): Chat {
     if (Array.isArray(item.links)) for (const link of item.links) if (label(link)) links.push(label(link));
     const transcript = label(item.transcription) || label(item.transcript);
     const extra: Partial<Message> = {};
-    if (links.length) extra.links = links;
+    if (!originalId) extra.generatedId = true;
+    if (links.length) extra.links = [...new Set(links)];
     if (file && !file.startsWith("(")) extra.path = file.split("\\").join("/");
     if (transcript) extra.transcript = transcript;
     if (typeof duration === "number" && Number.isFinite(duration) && duration >= 0 && duration <= 864000)
@@ -168,11 +171,79 @@ function parseChat(name: string, entries: unknown[]): Chat {
       starts: false,
     });
   }
+  chronological(messages);
+  return { name, names, messages, skipped: entries.length - messages.length };
+}
+
+function chronological(messages: Message[]) {
   messages.sort((a, b) => a.time - b.time);
   for (let i = 0; i < messages.length; i++) {
     messages[i].starts = i === 0 || messages[i].time - messages[i - 1].time >= 3_600_000;
   }
-  return { name, names, messages, skipped: entries.length - messages.length };
+}
+
+// Merge only Telegram identities. A display name is neither unique nor stable.
+// A missing message id is a position in one file, never a cross-file key.
+export function mergeExports(input: Chat[]): Chat[] {
+  const groups: Chat[][] = [],
+    seen = new Map<string, Chat[]>();
+  for (const chat of input) {
+    if (!chat.identity) {
+      groups.push([chat]);
+      continue;
+    }
+    const key = JSON.stringify([chat.owner ?? "", chat.identity]);
+    const group = seen.get(key);
+    if (group) {
+      group.push(chat);
+      continue;
+    }
+    const bucket = [chat];
+    seen.set(key, bucket);
+    groups.push(bucket);
+  }
+  return groups.flatMap((group) => {
+    if (group.length === 1) return group;
+    const byId = new Map<string, Message>();
+    const loose: Message[] = [];
+    const names = new Map<string, string>();
+    let skipped = 0;
+    for (const chat of group) {
+      skipped += chat.skipped;
+      for (const [id, name] of chat.names) if (!names.has(id) || name !== id) names.set(id, name);
+      for (const row of chat.messages) {
+        if (row.generatedId) {
+          loose.push(row);
+          continue;
+        }
+        const old = byId.get(row.id);
+        if (old) {
+          // Incompatible authors in the same slot can mean unrelated
+          // account exports from two people with the same contact.
+          if (old.person !== row.person && !chat.owner) return group;
+          skipped++;
+          if (
+            row.kind === "voice" &&
+            old.kind === "voice" &&
+            row.path === old.path &&
+            old.transcript &&
+            !row.transcript
+          )
+            byId.set(row.id, { ...row, transcript: old.transcript });
+          else byId.set(row.id, row);
+        } else byId.set(row.id, row);
+      }
+    }
+    let seq = 0;
+    for (const row of loose) {
+      while (byId.has("row:" + seq)) seq++;
+      const id = "row:" + seq++;
+      byId.set(id, { ...row, id });
+    }
+    const messages = [...byId.values()];
+    chronological(messages);
+    return [{ ...group[group.length - 1], messages, names, skipped }];
+  });
 }
 
 export async function readExport(file: File): Promise<Chat[]> {
