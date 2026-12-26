@@ -7,6 +7,8 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 
 - Desktop apps with encrypted libraries, incremental imports, optional semantic search and timestamped local voice transcription.

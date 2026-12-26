@@ -8,6 +8,8 @@ Explore a Telegram conversation, find where a running joke began and turn a year
 
 ## Choose a version
 
+[Latest release](https://github.com/IWKMS99/chat_analyzer_project/releases/latest) · [Windows portable](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer-Portable.zip) · [Windows installer](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer-Setup.exe) · [macOS arm64](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer-Mac-arm64.dmg) · [Linux x64](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer-Linux-x64.deb)
+
 | Goal | Where to start |
 | --- | --- |
 | Explore a chat without installing anything | [Offline HTML](#start-with-the-offline-app) · Up to 128 MiB across files |
@@ -18,7 +20,7 @@ Explore a Telegram conversation, find where a running joke began and turn a year
 
 Open the portable HTML in a browser, choose **Open chat** and select `result.json`. You can try the built-in fictional conversation first. The app works in English and Russian, in light and dark mode.
 
-For the latest build of this branch, download the **Chat-Analyzer-offline** artifact from a successful [CI run](https://github.com/IWKMS99/chat_analyzer_project/actions/workflows/ci.yml), extract the ZIP and open `index.html`. To build the same file locally, use Node 22.12+ and pnpm 10.30.3 from the repository root.
+Download [Chat-Analyzer.html](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer.html) and open it directly. To build the same file locally, use Node 22.12+ and pnpm 10.30.3 from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile

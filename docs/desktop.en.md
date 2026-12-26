@@ -4,7 +4,7 @@
 
 ## Get the application
 
-Download an artifact from a successful [Desktop build](https://github.com/IWKMS99/chat_analyzer_project/actions/workflows/desktop.yml) on the relevant branch. Sign in to GitHub if required and extract the ZIP.
+Choose your platform on the [latest release page](https://github.com/IWKMS99/chat_analyzer_project/releases/latest). For Windows, choose either the installer or the portable ZIP.
 
 | Platform | Package |
 | --- | --- |

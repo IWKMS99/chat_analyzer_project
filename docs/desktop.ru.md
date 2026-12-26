@@ -4,7 +4,7 @@
 
 ## Как начать
 
-Готовые сборки доступны в разделе Artifacts успешного запуска [Desktop на GitHub](https://github.com/IWKMS99/chat_analyzer_project/actions/workflows/desktop.yml). Для загрузки артефакта может потребоваться вход на GitHub. Выберите нужную ветку и распакуйте ZIP.
+На [странице последнего релиза](https://github.com/IWKMS99/chat_analyzer_project/releases/latest) выберите файл для своей системы. Для Windows есть установщик и переносная версия в ZIP.
 
 | Система | Файл |
 | --- | --- |

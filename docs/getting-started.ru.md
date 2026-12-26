@@ -1,5 +1,7 @@
 # Быстрый старт
 
+[Скачать Chat-Analyzer.html](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer.html) · [Версии для компьютера](https://github.com/IWKMS99/chat_analyzer_project/releases/latest)
+
 **Уже есть готовый HTML-файл Chat Analyzer?** Откройте его в браузере. На экране появится вымышленный чат с пометкой «Демо». Нажмите **Открыть чат** и выберите `result.json` из Telegram Desktop. Инструкцию по экспорту и разбор показателей вы найдёте в [руководстве пользователя](user-guide.ru.md).
 
 **Нужна история на компьютере?** В [настольном приложении](desktop.ru.md) можно хранить несколько зашифрованных библиотек, пополнять их из выгрузок Telegram и искать по расшифровкам голосовых. Готовые сборки есть для Windows, Mac с Apple Silicon и Linux x64.

@@ -1,5 +1,7 @@
 # Getting started
 
+[Download the standalone HTML](https://github.com/IWKMS99/chat_analyzer_project/releases/latest/download/Chat-Analyzer.html) · [Desktop releases](https://github.com/IWKMS99/chat_analyzer_project/releases/latest)
+
 **Already have a standalone Chat Analyzer HTML file?** Open it in a browser. The first chat is fictional and marked **Demo**. Click **Open chat** and choose `result.json` from Telegram Desktop. The [user guide](user-guide.en.md) explains how to export your chat and read the results.
 
 For a persistent library, incremental imports, voice transcription and semantic search, see the [desktop guide](desktop.en.md). Native builds are available for Windows x64, Apple Silicon Macs and Linux x64.
