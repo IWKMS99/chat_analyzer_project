@@ -5,6 +5,9 @@
 - `docker-compose.yml`: development stack with local image build.
 - `docker-compose.prod.yml`: production stack with prebuilt GHCR images.
 
+To build the checked-out revision, run `docker compose --project-directory . -f infra/docker-compose.yml up --build`
+from the repository root. This also works on Windows checkouts without Git symlink support.
+
 ## Run production stack
 
 ```bash
@@ -28,11 +31,27 @@ Web runtime variables:
 
 ## Data persistence
 
-`backend_data` volume stores:
+Browser analysis keeps the chat in memory and bypasses the server upload and storage pipeline.
+Server analysis writes the source file to the `backend_data` volume while the job is queued or
+running. The worker uses a temporary working copy and removes both copies when the analysis ends,
+including after an analysis error. If the process crashes or removal fails, check the upload
+directory and the system temporary directory. The periodic cleanup retries registered uploads
+when the corresponding job expires.
 
-- SQLite DB,
-- uploaded files,
-- generated analysis payloads.
+SQLite job metadata and the generated dashboard remain on the volume until deletion or expiry.
+`TASK_TTL_SECONDS` starts at job creation (default seven days) and `CLEANUP_INTERVAL_SECONDS`
+controls how often expired jobs are swept (default ten minutes). Deleting a running job removes
+its record and prevents the worker from leaving a dashboard behind. Its in-memory computation
+and temporary copy may last until the worker returns.
+
+Use a single API process per SQLite database. At startup it removes expired jobs, restores
+unexpired queued jobs in creation order and marks interrupted jobs as failed. It also tries
+to remove interrupted uploads. A missing upload fails its job. Upload that chat again to retry.
+Worker errors expose the exception class and a short message without raw parser output.
+
+Reports contain participant names, keywords and timestamps. The API shares the list of reports
+across clients and has no per-user accounts. Restrict the server to trusted users. A backup
+of the volume may include pending uploads and reports even after deletion from the live instance.
 
 ## Upgrade procedure
 
@@ -78,6 +97,12 @@ Check:
 - API health endpoint: `http://localhost:8080/api/healthz`
 
 ### Slow analysis
+
+Run `uv run pytest -s apps/api/tests/bench_analyzer.py` to time the server pipeline on
+20,000 and 100,000 synthetic messages. The timer excludes file generation, NLP model startup,
+network transfers and rendering. The larger case crosses a chunk boundary and checks message,
+participant, session and reaction totals. Compare runs on the same hardware with the same
+language models installed.
 
 Tune:
 

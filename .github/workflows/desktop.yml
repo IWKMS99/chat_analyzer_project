@@ -1,0 +1,123 @@
+name: Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["master", "codex/chat-analyzer-studio"]
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - ".github/workflows/desktop.yml"
+      - "pnpm-lock.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows-x64
+            runner: windows-2025
+            package: nsis
+            suffix: .exe
+            artifact: nsis/*.exe
+          - name: Linux-x64
+            runner: ubuntu-24.04
+            package: deb
+            artifact: deb/*.deb
+          - name: macOS-arm64
+            runner: macos-15
+            package: dmg
+            artifact: dmg/*.dmg
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Linux WebKit
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: apps/desktop/backend/requirements.txt
+      - name: Install desktop dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          python -m pip install -r apps/desktop/backend/requirements.txt pytest
+      - name: Test local library
+        run: python -m pytest apps/desktop/backend/tests -q
+      - name: Freeze local library
+        run: python apps/desktop/backend/build.py
+      - name: Check native protocol
+        timeout-minutes: 3
+        run: python apps/desktop/backend/check_binary.py apps/desktop/runtime/chat-library/chat-library${{ matrix.suffix }}
+      - name: Select Rust stable
+        run: rustup update stable --no-self-update
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/desktop/src-tauri/target/release/deps
+            apps/desktop/src-tauri/target/release/.fingerprint
+            apps/desktop/src-tauri/target/release/build
+          key: desktop-${{ matrix.name }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+      - name: Collect native dependency licences
+        run: python apps/desktop/backend/notices.py --rust
+      - name: Build application
+        run: pnpm --filter @chat-analyzer/desktop tauri build --ci --bundles ${{ matrix.package }}
+      - name: Check desktop UI with the frozen library
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: node apps/web/tests/desktop-smoke.mjs apps/desktop/runtime/chat-library/chat-library
+      - name: Test native file export
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked --release exports::tests
+      - name: Run packaged library on Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 3
+        run: python apps/desktop/backend/check_binary.py apps/desktop/src-tauri/target/release/engine/chat-library.exe
+      - name: Verify the installed Linux engine
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: |
+          root="$RUNNER_TEMP/chat-analyzer-deb"
+          dpkg-deb -x apps/desktop/src-tauri/target/release/bundle/deb/*.deb "$root"
+          engine="$(find "$root" -type f -path '*/engine/chat-library' -print -quit)"
+          test -x "$engine"
+          test -s "$(dirname "$engine")/NOTICES-RUST.txt"
+          python apps/desktop/backend/check_binary.py "$engine"
+      - name: Verify the engine in the Mac disk image
+        if: runner.os == 'macOS'
+        timeout-minutes: 4
+        run: |
+          root="$RUNNER_TEMP/chat-analyzer-dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$root" apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          trap 'hdiutil detach "$root"' EXIT
+          engine="$root/Chat Analyzer.app/Contents/Resources/engine"
+          test -x "$engine/chat-library"
+          test -s "$engine/NOTICES-RUST.txt"
+          python apps/desktop/backend/check_binary.py "$engine/chat-library"
+      - name: Save package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chat-Analyzer-${{ matrix.name }}
+          path: apps/desktop/src-tauri/target/release/bundle/${{ matrix.artifact }}
+          if-no-files-found: error

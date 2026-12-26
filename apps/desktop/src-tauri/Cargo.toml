@@ -1,0 +1,18 @@
+[package]
+name = "chat-analyzer"
+version = "0.2.0"
+description = "Private Telegram analytics and memories"
+authors = ["Chat Analyzer contributors"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+rfd = "0.17"
+serde_json = "1"
+
+[profile.release]
+strip = true
+codegen-units = 12

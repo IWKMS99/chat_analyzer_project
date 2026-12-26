@@ -41,7 +41,7 @@ jobs:
         run: uv run python scripts/ci/validate_example_chat.py
 
   frontend-quality:
-    name: Frontend Build & Audit (Node 20 + pnpm)
+    name: Frontend and offline HTML (Node 22 + pnpm)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,7 +59,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "pnpm"
           cache-dependency-path: pnpm-lock.yaml
 
@@ -69,8 +69,32 @@ jobs:
       - name: Build
         run: pnpm --filter @chat-analyzer/web build
 
-      - name: Smoke test
+      - name: Frontend unit tests
         run: pnpm --filter @chat-analyzer/web test:smoke
+
+      - name: Build and test portable HTML with the runner's Chrome
+        env:
+          CHROME_CHANNEL: chrome
+        run: |
+          pnpm web:offline
+          node apps/web/tests/browser-smoke.mjs
+          node apps/web/tests/studio-smoke.mjs
+
+      - name: Cross-browser offline check
+        timeout-minutes: 8
+        run: |
+          node apps/web/node_modules/playwright-core/cli.js install --with-deps firefox webkit
+          for engine in firefox webkit; do
+            TEST_BROWSER=$engine node apps/web/tests/browser-smoke.mjs
+            TEST_BROWSER=$engine node apps/web/tests/studio-smoke.mjs
+          done
+
+      - name: Save standalone app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chat-Analyzer-offline
+          path: apps/web/dist-offline/index.html
+          if-no-files-found: error
 
       - name: Audit high vulnerabilities
         run: pnpm audit --prod --audit-level=high

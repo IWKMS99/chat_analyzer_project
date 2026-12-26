@@ -24,11 +24,9 @@ class TemporalAggregator(BaseAggregator):
         if chunk.empty:
             return
 
-        ordered = chunk.sort_values("date")
-        for _, row in ordered[["from", "date", "date_only"]].iterrows():
-            sender = str(row["from"])
-            dt = pd.Timestamp(row["date"])
-            self.daily_counts[str(row["date_only"])] += 1
+        ordered = chunk.sort_values("date", kind="stable")
+        for sender, dt, day in ordered[["from", "date", "date_only"]].itertuples(index=False, name=None):
+            self.daily_counts[str(day)] += 1
 
             if self.prev_date is not None:
                 if dt < self.prev_date:

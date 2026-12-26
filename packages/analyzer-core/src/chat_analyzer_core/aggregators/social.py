@@ -10,6 +10,7 @@ from .stats import logger
 class SocialAggregator(BaseAggregator):
     def __init__(self):
         self.reactions_received = Counter()
+        self.reaction_counts = Counter()
         self.edited_by_user = Counter()
         self.total_by_user = Counter()
         self.reply_edges = Counter()
@@ -20,10 +21,10 @@ class SocialAggregator(BaseAggregator):
     def update(self, chunk: pd.DataFrame) -> None:
         if chunk.empty:
             return
-        ordered = chunk.sort_values("date")
-        for _, row in ordered[["from", "is_edited", "reactions", "date"]].iterrows():
-            sender = str(row["from"])
-            dt = pd.Timestamp(row["date"])
+        ordered = chunk.sort_values("date", kind="stable")
+        reactions_col = "reaction_counts" if "reaction_counts" in ordered else "reactions"
+        columns = ["from", "is_edited", reactions_col, "date"]
+        for sender, edited, reactions, dt in ordered[columns].itertuples(index=False, name=None):
 
             if self.prev_date is not None and dt < self.prev_date:
                 self.out_of_order_count += 1
@@ -31,14 +32,14 @@ class SocialAggregator(BaseAggregator):
                     logger.warning("Out-of-order message detected in SocialAggregator: %s < %s", dt, self.prev_date)
 
             self.total_by_user[sender] += 1
-            self.edited_by_user[sender] += int(bool(row["is_edited"]))
+            self.edited_by_user[sender] += int(bool(edited))
 
             if self.prev_sender is not None and self.prev_sender != sender:
                 self.reply_edges[(sender, self.prev_sender)] += 1
 
-            reactions = row["reactions"] if isinstance(row["reactions"], list) else []
-            if reactions:
-                self.reactions_received[sender] += len(reactions)
+            if isinstance(reactions, (list, dict)) and reactions:
+                self.reaction_counts.update(reactions)
+                self.reactions_received[sender] += sum(reactions.values()) if isinstance(reactions, dict) else len(reactions)
 
             self.prev_sender = sender
             self.prev_date = dt
@@ -75,6 +76,7 @@ class SocialAggregator(BaseAggregator):
         )
         return {
             "reactions_received": reaction_df,
+            "reactions": pd.DataFrame(self.reaction_counts.most_common(), columns=["reaction", "count"]),
             "reply_edges": reply_df,
             "edited": edited_df,
         }

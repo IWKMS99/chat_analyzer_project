@@ -65,22 +65,10 @@ class DialogAggregator(BaseAggregator):
         if chunk.empty:
             return
 
-        ordered = chunk.sort_values("date")
-        cols = ["from", "date", "hour"]
-        has_message_id = "message_id" in ordered.columns
-        has_reply_to = "reply_to_message_id" in ordered.columns
-        if has_message_id:
-            cols.append("message_id")
-        if has_reply_to:
-            cols.append("reply_to_message_id")
-
-        for _, row in ordered[cols].iterrows():
-            sender = str(row["from"])
-            dt = pd.Timestamp(row["date"])
-            hour = int(row["hour"])
-            message_id = row.get("message_id") if has_message_id else None
-            reply_to_message_id = row.get("reply_to_message_id") if has_reply_to else None
-
+        ordered = chunk.sort_values("date", kind="stable")
+        cols = ["from", "date", "hour", "message_id", "reply_to_message_id"]
+        rows = ordered.reindex(columns=cols).itertuples(index=False, name=None)
+        for sender, dt, hour, message_id, reply_to_message_id in rows:
             if self.prev_date is None:
                 self._start_session(dt, sender)
             else:
@@ -118,16 +106,18 @@ class DialogAggregator(BaseAggregator):
                         target_sender, target_dt = target_info
                         effective_gap_min = (dt - target_dt).total_seconds() / 60.0
 
-                if target_sender is None:
+                # An explicit reply to a message outside the export/cache is
+                # not a reply to the previous author.
+                if reply_to_id is None:
                     if sender != self.prev_sender and 0 < gap_min <= self.response_limit_minutes:
                         target_sender = self.prev_sender
                         effective_gap_min = gap_min
 
-                if target_sender is not None and sender != target_sender and effective_gap_min > 0:
+                if target_sender is not None and sender != target_sender and effective_gap_min >= 0:
                     self.reply_edges[(sender, target_sender)] += 1
-                    minute_bin = int(effective_gap_min)
-                    self.reply_time_hist[(sender, target_sender)][minute_bin] += 1
-                    self.hourly_reply_hist[(hour, sender)][minute_bin] += 1
+                    second_bin = round(effective_gap_min * 60)
+                    self.reply_time_hist[(sender, target_sender)][second_bin] += 1
+                    self.hourly_reply_hist[(hour, sender)][second_bin] += 1
 
             self.prev_sender = sender
             self.prev_date = dt
@@ -149,14 +139,14 @@ class DialogAggregator(BaseAggregator):
         edges_df = pd.DataFrame(edge_rows, columns=["from", "prev_from", "count"]) if edge_rows else pd.DataFrame()
 
         pair_rows = [
-            {"from": a, "prev_from": b, "median_gap": hist_median(hist)}
+            {"from": a, "prev_from": b, "median_gap": hist_median(hist) / 60}
             for (a, b), hist in self.reply_time_hist.items()
             if hist
         ]
         pair_df = pd.DataFrame(pair_rows) if pair_rows else pd.DataFrame()
 
         hour_rows = [
-            {"hour": h, "from": a, "median_gap": hist_median(hist)}
+            {"hour": h, "from": a, "median_gap": hist_median(hist) / 60}
             for (h, a), hist in self.hourly_reply_hist.items()
             if hist
         ]

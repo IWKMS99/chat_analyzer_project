@@ -1,0 +1,12 @@
+{
+  "name": "@chat-analyzer/desktop",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build --ci"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

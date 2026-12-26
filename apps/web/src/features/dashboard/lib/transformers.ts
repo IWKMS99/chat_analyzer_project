@@ -1,444 +1,91 @@
-import type { DashboardResponse, DashboardWidget } from "@chat-analyzer/api-contracts";
-import type { ChartModel, DatasetCardModel, ModuleKpi, PreviewKpi, SummaryKpi } from "../model";
-import { formatMaybeDate, humanize, safeString } from "./formatters";
+import type { DashboardResponse } from "@chat-analyzer/api-contracts";
+import type { ChartPoint, Dataset } from "../model";
 
-const DAY_OF_WEEK_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const PERIOD_ORDER = ["night", "morning", "day", "evening"];
-const MAX_CHART_SERIES = 8;
-
-type XValue = string | number;
-
-function parseNumeric(value: unknown): number | null {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return null;
-}
-
-function normalizeX(value: unknown): XValue {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "boolean") {
-    return value ? "true" : "false";
-  }
-  return "-";
-}
-
-function formatMetricValue(value: number): string {
-  if (Math.abs(value) >= 1000) {
-    return value.toLocaleString(undefined, { maximumFractionDigits: 1 });
-  }
-
-  if (Number.isInteger(value)) {
-    return value.toLocaleString();
-  }
-
-  return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-}
-
-function buildPreviewKpis(rows: Array<Record<string, unknown>>, columns: string[]): PreviewKpi[] {
-  if (!rows.length || !columns.length) {
-    return [];
-  }
-
-  const stats = columns
-    .map((column) => {
-      let total = 0;
-      let count = 0;
-
-      rows.forEach((row) => {
-        const numeric = parseNumeric(row[column]);
-        if (numeric === null) {
-          return;
-        }
-        total += numeric;
-        count += 1;
-      });
-
-      if (count === 0) {
-        return null;
-      }
-
-      return {
-        column,
-        count,
-        average: total / count,
-      };
-    })
-    .filter((item): item is { column: string; count: number; average: number } => item !== null)
-    .sort((a, b) => b.count - a.count || a.column.localeCompare(b.column))
-    .slice(0, 2);
-
-  return stats.map((item) => ({
-    key: item.column,
-    label: `Avg ${humanize(item.column)}`,
-    value: formatMetricValue(item.average),
-  }));
-}
-
-function topSeriesByTotal(rows: Array<Record<string, unknown>>, keys: string[]): string[] {
-  const totals = new Map<string, number>();
-  keys.forEach((key) => totals.set(key, 0));
-
-  rows.forEach((row) => {
-    keys.forEach((key) => {
-      const numeric = parseNumeric(row[key]);
-      if (numeric === null) {
-        return;
-      }
-      totals.set(key, (totals.get(key) ?? 0) + numeric);
-    });
-  });
-
-  return Array.from(totals.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([key]) => key);
-}
-
-function normalizeRowsFromFold(
-  rows: Array<Record<string, unknown>>,
-  chartWidget?: DashboardWidget,
-): Array<Record<string, unknown>> {
-  const transforms = chartWidget?.vega_lite_spec?.transform;
-  if (!Array.isArray(transforms) || transforms.length === 0) {
-    return rows;
-  }
-
-  const foldTransform = transforms.find((item) => item && typeof item === "object" && Array.isArray((item as { fold?: unknown[] }).fold)) as
-    | { fold: unknown[]; as?: unknown[] }
-    | undefined;
-  if (!foldTransform) {
-    return rows;
-  }
-
-  const foldFields = foldTransform.fold.filter((item): item is string => typeof item === "string" && item.trim() !== "");
-  if (!foldFields.length) {
-    return rows;
-  }
-
-  const xField = chartWidget?.chart_config?.x;
-  if (!xField) {
-    return rows;
-  }
-
-  const asValues = Array.isArray(foldTransform.as) ? foldTransform.as : [];
-  const seriesField = typeof asValues[0] === "string" && asValues[0].trim() !== "" ? asValues[0] : "series";
-  const valueField = typeof asValues[1] === "string" && asValues[1].trim() !== "" ? asValues[1] : "value";
-
-  const longRows: Array<Record<string, unknown>> = [];
-  rows.forEach((row) => {
-    if (!(xField in row)) {
-      return;
-    }
-    const xValue = row[xField];
-    foldFields.forEach((column) => {
-      const numeric = parseNumeric(row[column]);
-      if (numeric === null) {
-        return;
-      }
-      longRows.push({
-        [xField]: xValue,
-        [seriesField]: column,
-        [valueField]: numeric,
-      });
-    });
-  });
-
-  return longRows.length > 0 ? longRows : rows;
-}
-
-function xSortValue(xField: string, value: XValue): number | null {
-  if (xField === "day_of_week" && typeof value === "string") {
-    const rank = DAY_OF_WEEK_ORDER.indexOf(value);
-    return rank >= 0 ? rank : null;
-  }
-
-  if (xField === "period" && typeof value === "string") {
-    const rank = PERIOD_ORDER.indexOf(value);
-    return rank >= 0 ? rank : null;
-  }
-
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return value;
-  }
-
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const directNumeric = Number(value);
-  if (Number.isFinite(directNumeric) && value.trim() !== "") {
-    return directNumeric;
-  }
-
-  if (/^\d{4}-\d{2}$/.test(value)) {
-    const monthEpoch = Date.parse(`${value}-01T00:00:00Z`);
-    return Number.isFinite(monthEpoch) ? monthEpoch : null;
-  }
-
-  const dateEpoch = Date.parse(value);
-  return Number.isFinite(dateEpoch) ? dateEpoch : null;
-}
-
-function sortChartData(data: Array<Record<string, string | number | null>>, xField: string): Array<Record<string, string | number | null>> {
-  if (data.length < 2) {
-    return data;
-  }
-
-  const sortable = data.map((row) => xSortValue(xField, normalizeX(row.x)));
-  if (sortable.some((value) => value === null)) {
-    return data;
-  }
-
-  return [...data]
-    .map((row, index) => ({ row, sort: sortable[index] as number, index }))
-    .sort((a, b) => a.sort - b.sort || a.index - b.index)
-    .map((item) => item.row);
-}
-
-export function summaryKpis(dashboard: DashboardResponse): SummaryKpi[] {
-  const summary = dashboard.summary ?? {};
-  const keys = ["total_messages", "participants", "start", "end", "timezone"] as const;
-
-  return keys.map((key) => {
-    const raw = summary[key];
+export function datasets(dashboard: DashboardResponse): Dataset[] {
+  return Object.entries(dashboard.datasets).map(([id, rows]) => {
+    const widgets = dashboard.widgets.filter((widget) => widget.dataset === id);
     return {
-      key,
-      value: key === "start" || key === "end" ? formatMaybeDate(raw) : safeString(raw),
+      id,
+      rows,
+      group: widgets[0]?.tab_id ?? id.split("_")[0],
+      columns: Object.keys(rows[0] ?? {}),
+      chart: widgets.find((widget) => widget.type === "chart"),
     };
   });
 }
 
-export function moduleKpis(dashboard: DashboardResponse): Record<string, ModuleKpi[]> {
-  const grouped: Record<string, ModuleKpi[]> = {};
+const orderedGroups: Record<string, string[]> = {
+  day_of_week: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  period: ["night", "morning", "day", "evening"],
+};
 
-  for (const widget of dashboard.widgets ?? []) {
-    if (widget.type !== "kpi" || widget.tab_id === "overview") {
-      continue;
-    }
-
-    const tabId = widget.tab_id;
-    if (!grouped[tabId]) {
-      grouped[tabId] = [];
-    }
-
-    grouped[tabId].push({
-      id: widget.id,
-      tabId,
-      title: widget.title,
-      value: widget.format === "datetime" ? formatMaybeDate(widget.value) : safeString(widget.value),
-      format: widget.format ?? undefined,
-      severity: widget.severity ?? undefined,
-      priority: widget.priority ?? 100,
-    });
+function position(key: string, value: string) {
+  if (key === "date_only") return Date.parse(value.split("T")[0]) / 86_400_000;
+  if (key === "month") {
+    const [year, month] = value.split("-").map(Number);
+    return year * 12 + month;
   }
-
-  Object.keys(grouped).forEach((tabId) => {
-    grouped[tabId].sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title));
-  });
-
-  return grouped;
+  if (key === "period" || key === "day_of_week") return orderedGroups[key].indexOf(value);
+  if (["hour", "response_min", "interval_sec"].includes(key)) return Number(value);
+  return NaN;
 }
 
-export function buildChartModel(rows: Array<Record<string, unknown>>, chartWidget?: DashboardWidget): ChartModel | null {
-  if (!rows.length) {
-    return null;
-  }
-
-  const normalizedRows = normalizeRowsFromFold(rows, chartWidget);
-  const first = normalizedRows[0] ?? {};
-  const keys = Object.keys(first);
-  if (!keys.length) {
-    return null;
-  }
-
-  const xField =
-    chartWidget?.chart_config?.x && keys.includes(chartWidget.chart_config.x)
-      ? chartWidget.chart_config.x
-      : keys.find((key) => normalizedRows.some((row) => parseNumeric(row[key]) === null)) ?? keys[0];
-
-  const kind = chartWidget?.chart_config?.kind === "bar" || chartWidget?.chart_config?.kind === "histogram" ? "bar" : "line";
-  const requestedY = chartWidget?.chart_config?.y;
-  const requestedSeries = chartWidget?.chart_config?.series;
-
-  const numericKeys = keys.filter((key) => key !== xField && normalizedRows.some((row) => parseNumeric(row[key]) !== null));
-
-  if (!numericKeys.length) {
-    return null;
-  }
-
-  const hasLongSeries =
-    Boolean(requestedSeries) &&
-    normalizedRows.some((row) => row[requestedSeries as string] !== undefined) &&
-    Boolean(requestedY) &&
-    normalizedRows.some((row) => parseNumeric(row[requestedY as string]) !== null);
-
-  if (hasLongSeries) {
-    const bucket = new Map<string, Record<string, string | number | null>>();
-    const seriesTotals = new Map<string, number>();
-
-    normalizedRows.forEach((row) => {
-      const xValue = normalizeX(row[xField]);
-      const xKey = `${typeof xValue}:${xValue}`;
-      const seriesValue = safeString(row[requestedSeries as string]);
-      const yValue = parseNumeric(row[requestedY as string]);
-      if (yValue === null) {
-        return;
-      }
-
-      if (!bucket.has(xKey)) {
-        bucket.set(xKey, { x: xValue });
-      }
-
-      const currentRow = bucket.get(xKey)!;
-      const previousValue = currentRow[seriesValue];
-      currentRow[seriesValue] = typeof previousValue === "number" ? previousValue + yValue : yValue;
-      seriesTotals.set(seriesValue, (seriesTotals.get(seriesValue) ?? 0) + yValue);
-    });
-
-    const seriesKeys = Array.from(seriesTotals.entries())
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, MAX_CHART_SERIES)
-      .map(([key]) => key);
-
-    if (!seriesKeys.length) {
-      return null;
-    }
-
-    const data = Array.from(bucket.values()).map((row) => {
-      const compact: Record<string, string | number | null> = { x: row.x ?? "-" };
-      seriesKeys.forEach((key) => {
-        compact[key] = row[key] ?? null;
-      });
-      return compact;
-    });
-
-    return {
-      data: sortChartData(data, xField),
-      xKey: "x",
-      seriesKeys,
-      kind,
-    };
-  }
-
-  const rankedNumericKeys = topSeriesByTotal(normalizedRows, numericKeys);
-  const seriesKeys =
-    requestedY && rankedNumericKeys.includes(requestedY)
-      ? [requestedY]
-      : requestedY && !rankedNumericKeys.includes(requestedY)
-        ? rankedNumericKeys.slice(0, MAX_CHART_SERIES)
-        : rankedNumericKeys.slice(0, MAX_CHART_SERIES);
-
-  const data = normalizedRows.map((row) => {
-    const record: Record<string, string | number | null> = { x: normalizeX(row[xField]) };
-    seriesKeys.forEach((key) => {
-      record[key] = parseNumeric(row[key]);
-    });
-    return record;
-  });
-
-  return {
-    data: sortChartData(data, xField),
-    xKey: "x",
-    seriesKeys,
-    kind,
-  };
+export function chartOptions(dataset: Dataset) {
+  const cfg = dataset.chart?.chart_config;
+  if (!cfg) return null;
+  const transforms = dataset.chart?.vega_lite_spec?.transform;
+  const wide = Array.isArray(transforms) ? transforms.find((item) => Array.isArray(item?.fold)) : null;
+  const folded: string[] = wide ? wide.fold : [];
+  const series = cfg.series;
+  const values = folded.length
+    ? folded
+    : series
+      ? Array.from(new Set(dataset.rows.map((row) => String(row[series]))))
+      : [];
+  const canSum = dataset.group === "activity" || cfg.y === "count";
+  return { ...cfg, folded, values, canSum };
 }
 
-export function buildDatasetCards(dashboard: DashboardResponse): DatasetCardModel[] {
-  const tabTitleById = new Map<string, string>();
-  (dashboard.tabs ?? []).forEach((tab) => {
-    tabTitleById.set(tab.id, tab.title);
-  });
-
-  const fallbackTabId = dashboard.tabs?.[0]?.id ?? "all";
-
-  const datasetWidgetMeta = new Map<
-    string,
-    {
-      tabId: string;
-      tabTitle: string;
-      priority: number;
-      chartWidget?: DashboardWidget;
-      title?: string;
-    }
-  >();
-
-  for (const widget of dashboard.widgets ?? []) {
-    if (!widget.dataset) {
-      continue;
-    }
-
-    const current = datasetWidgetMeta.get(widget.dataset);
-    const nextPriority = widget.priority ?? 100;
-    const tabTitle = tabTitleById.get(widget.tab_id) ?? humanize(widget.tab_id);
-
-    if (!current) {
-      datasetWidgetMeta.set(widget.dataset, {
-        tabId: widget.tab_id,
-        tabTitle,
-        priority: nextPriority,
-        chartWidget: widget.type === "chart" ? widget : undefined,
-        title: widget.title,
-      });
-      continue;
-    }
-
-    if (nextPriority < current.priority) {
-      current.priority = nextPriority;
-    }
-    if (widget.type === "chart") {
-      current.chartWidget = widget;
-    }
-    if (!current.title && widget.title) {
-      current.title = widget.title;
-    }
+export function chartPoints(
+  dataset: Dataset,
+  options: NonNullable<ReturnType<typeof chartOptions>>,
+  choice: string | null,
+) {
+  const { x, y, series, folded } = options;
+  // A sender can have any string as their display name. Never use it as a
+  // property on a generated chart row or as a JavaScript object key.
+  const points = new Map<string, ChartPoint>();
+  for (const row of dataset.rows) {
+    if (!folded.length && series && choice != null && String(row[series]) !== choice) continue;
+    const raw = folded.length
+      ? choice == null
+        ? folded.reduce((sum, key) => sum + Number(row[key] ?? 0), 0)
+        : row[choice]
+      : row[y];
+    if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+    const label = String(row[x]);
+    const current = points.get(label);
+    if (current && options.canSum) current.value += raw;
+    else points.set(label, { label, value: raw, position: position(x, label) });
   }
+  const data = Array.from(points.values());
+  const ordered = data.every((point) => Number.isFinite(point.position));
+  data.sort((a, b) => (ordered ? a.position - b.position : b.value - a.value));
+  return { ordered, data };
+}
 
-  const entries = Object.entries(dashboard.datasets ?? {});
-  return entries
-    .map(([datasetId, rows]) => {
-      const normalizedRows = Array.isArray(rows)
-        ? rows.filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item))
-        : [];
-
-      const meta = dashboard.dataset_meta?.[datasetId] ?? null;
-      const columns = meta?.columns?.map((column) => column.name) ?? Object.keys(normalizedRows[0] ?? {});
-      const widgetMeta = datasetWidgetMeta.get(datasetId);
-
-      const rawName = datasetId.replace(/_ds$/, "");
-      const rawSegments = rawName.split("_");
-      const moduleName = rawSegments[0] ?? "dataset";
-
-      const rowCount = meta?.row_count ?? normalizedRows.length;
-      const semanticKind = meta?.semantic_kind ?? "table";
-
-      return {
-        id: datasetId,
-        title: widgetMeta?.title || humanize(rawName),
-        moduleLabel: humanize(moduleName),
-        tabId: widgetMeta?.tabId ?? fallbackTabId,
-        tabTitle: widgetMeta?.tabTitle ?? tabTitleById.get(fallbackTabId) ?? humanize(fallbackTabId),
-        rowCount,
-        semanticKind,
-        priority: widgetMeta?.priority ?? 100,
-        hasChart: Boolean(widgetMeta?.chartWidget),
-        previewKpis: buildPreviewKpis(normalizedRows, columns),
-        rows: normalizedRows,
-        columns,
-        meta,
-        chartWidget: widgetMeta?.chartWidget,
-      } satisfies DatasetCardModel;
-    })
-    .sort((a, b) => a.priority - b.priority || a.title.localeCompare(b.title));
+export function scale(points: ChartPoint[], ratio: boolean) {
+  const min = points.reduce((v, point) => Math.min(v, point.value), 0);
+  const max = points.reduce((v, point) => Math.max(v, point.value), 0);
+  const integer = !ratio && points.every((point) => Number.isInteger(point.value));
+  const interval = (max - min) / 4 || (ratio ? 0.25 : 1);
+  const power = 10 ** Math.floor(Math.log10(interval));
+  const choices = integer ? [1, 2, 3, 5, 10] : [1, 2, 2.5, 5, 10];
+  const step = Math.max(integer ? 1 : 0, (choices.find((n) => n * power >= interval) ?? 10) * power);
+  const start = Math.floor(min / step);
+  let end = Math.ceil(max / step);
+  if (end === start) end++;
+  if (step * end === max && max > 0 && !ratio) end++;
+  const ticks = Array.from({ length: end - start + 1 }, (_, index) => (start + index) * step);
+  return { ticks, start: start * step, end: end * step };
 }

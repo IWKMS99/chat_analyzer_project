@@ -18,3 +18,19 @@ def test_dialog_aggregator_prefers_reply_to_message_id():
     assert not edges.empty
     matched = edges[(edges["from"] == "Carol") & (edges["prev_from"] == "Alice")]
     assert not matched.empty
+
+
+def test_reply_median_includes_subminute_messages_and_skips_missing_targets():
+    agg = DialogAggregator()
+    start = pd.Timestamp("2026-01-01T10:00:00Z")
+    for mid, sender, seconds, target in [(1, "A", 0, None), (2, "B", 0, 1), (3, "B", 30, 1), (4, "C", 35, 999)]:
+        agg.update(pd.DataFrame([{
+            "from": sender,
+            "date": start + pd.Timedelta(seconds=seconds),
+            "hour": 10,
+            "message_id": mid,
+            "reply_to_message_id": target,
+        }]))
+    out = agg.result()
+    assert out["reply_edges"].to_dict("records") == [{"from": "B", "prev_from": "A", "count": 2}]
+    assert out["pair_median"].to_dict("records") == [{"from": "B", "prev_from": "A", "median_gap": 0.25}]

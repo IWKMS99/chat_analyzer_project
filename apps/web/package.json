@@ -1,33 +1,37 @@
 {
   "name": "@chat-analyzer/web",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node notices.mjs dist",
     "preview": "vite preview",
-    "test:smoke": "pnpm run build"
+    "test:smoke": "vitest run",
+    "build:desktop": "tsc -b && vite build --mode desktop && node notices.mjs dist-desktop",
+    "build:offline": "tsc -b && vite build --mode offline && node notices.mjs dist-offline"
   },
   "dependencies": {
     "@chat-analyzer/api-contracts": "workspace:*",
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
     "@tanstack/react-query": "^5.76.0",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "framer-motion": "^11.18.2",
+    "fflate": "^0.8.4",
+    "lucide-react": "^0.577.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "recharts": "^2.15.4",
-    "tailwind-merge": "^3.3.0"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^5.1.0",
     "autoprefixer": "^10.4.20",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.6.3",
-    "vite": "^7.3.1"
+    "vite": "^7.3.1",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^3.2.7"
   }
 }

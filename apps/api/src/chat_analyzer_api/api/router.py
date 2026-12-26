@@ -35,19 +35,24 @@ async def create_analysis(
     storage: StorageBackend = Depends(get_storage),
     task_runner: TaskRunner = Depends(get_task_runner),
 ) -> AnalysisCreatedResponse:
+    timezone_name = normalize_timezone(timezone)
     analysis_id = uuid.uuid4().hex
     upload_path = f"uploads/{analysis_id}.json"
 
     async with managed_upload_temp_file(file, settings.max_upload_bytes) as (temp_upload_path, _):
-        storage.copy_file(upload_path, temp_upload_path)
-
-        created = repo.create_analysis(
-            analysis_id=analysis_id,
-            timezone_name=normalize_timezone(timezone),
-            upload_path=upload_path,
-            ttl_seconds=settings.task_ttl_seconds,
-        )
-        await task_runner.enqueue(analysis_id)
+        try:
+            storage.copy_file(upload_path, temp_upload_path)
+            created = repo.create_analysis(
+                analysis_id=analysis_id,
+                timezone_name=timezone_name,
+                upload_path=upload_path,
+                ttl_seconds=settings.task_ttl_seconds,
+            )
+            await task_runner.enqueue(analysis_id)
+        except BaseException:
+            storage.remove_path(upload_path)
+            repo.delete_analysis(analysis_id)
+            raise
         return AnalysisCreatedResponse(
             analysis_id=analysis_id,
             status=created["status"],
@@ -131,13 +136,8 @@ def delete_analysis(
     storage: StorageBackend = Depends(get_storage),
 ) -> Response:
     safe_analysis_id = validate_analysis_id(analysis_id)
-    row = repo.get_analysis(safe_analysis_id)
-    if row is None:
+    if not repo.delete_analysis(safe_analysis_id, remove_artifact=storage.remove_path):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found")
-
-    storage.remove_path(row.get("upload_path"))
-    storage.remove_path(row.get("result_path"))
-    repo.delete_analysis(safe_analysis_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

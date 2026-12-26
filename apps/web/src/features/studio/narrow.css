@@ -1,0 +1,461 @@
+@media (max-width: 1250px) {
+  .duo-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
+  }
+  .network-layout,
+  .recollection,
+  .phrase-grid,
+  .voice-layout {
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+  }
+  .recollection,
+  .phrase-grid,
+  .voice-layout {
+    grid-template-columns: minmax(320px, 1fr) minmax(0, 1.45fr);
+  }
+  .partner .avatar {
+    display: none;
+  }
+}
+@media (max-width: 910px) {
+  .duo-layout,
+  .archive-grid,
+  .game-layout,
+  .book-layout,
+  .recap-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .network-layout {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .playback {
+    grid-template-columns: 36px 36px minmax(15px, 1fr) 36px;
+  }
+  .playback output {
+    grid-column: 1/-1;
+    text-align: center;
+  }
+  .account-filter {
+    gap: 12px;
+  }
+  .account-filter label {
+    flex-wrap: wrap;
+  }
+  .recollection,
+  .phrase-grid,
+  .voice-layout {
+    grid-template-columns: minmax(275px, 1fr) minmax(0, 1.3fr);
+  }
+  .calendar {
+    gap: 2px;
+  }
+  .duo-list > div {
+    grid-template-columns: 1fr minmax(99px, 38%) 1fr;
+    font-size: 13px;
+  }
+  .partner {
+    padding: 0;
+  }
+  .partner select {
+    font-size: 13px;
+    padding-left: 8px;
+  }
+  .duo-picker {
+    gap: 4px;
+  }
+  .panel-head select.field {
+    font-size: 13px;
+  }
+  .game-fields label {
+    flex-basis: 87px;
+  }
+  .book-files,
+  .recap-actions {
+    gap: 8px;
+  }
+  .playback .icon-button {
+    min-width: 35px;
+  }
+  .race {
+    font-size: 13px;
+  }
+  .slide-list button {
+    gap: 5px;
+  }
+  .memory-thread .panel-head {
+    flex-wrap: wrap;
+  }
+  .recap-actions .btn,
+  .book-files .btn,
+  .game-actions .btn {
+    white-space: normal;
+  }
+}
+@media (max-width: 730px) {
+  .nav-gap {
+    height: 14px;
+  }
+  .side-content nav hr,
+  .mobile-nav nav hr {
+    margin-block: 7px;
+  }
+  .heading:has(+ .subnav) {
+    margin-bottom: 6px;
+  }
+  .heading:has(> .compact-save) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .heading > .compact-save {
+    display: inline-flex;
+    align-self: center;
+    min-width: 44px;
+    padding: 8px 12px;
+  }
+  .book-controls > .primary,
+  .recap-settings > .recap-actions {
+    display: none;
+  }
+  .heading h1:only-child {
+    grid-column: 1/-1;
+  }
+  .subnav {
+    gap: 0 18px;
+    font-size: 13px;
+  }
+  .subnav button {
+    min-height: 44px;
+  }
+  .btn,
+  .field,
+  .month-picker {
+    min-height: 42px;
+  }
+  .field,
+  .book-controls .field,
+  .lookup > label input[type="search"],
+  .partner select {
+    font-size: 16px;
+  }
+  .lookup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 9px;
+  }
+  .lookup > label {
+    grid-column: 1/-1;
+  }
+  .lookup > select.field {
+    max-width: 100%;
+  }
+  .account-filter label {
+    font-size: 13px;
+  }
+  .duo-layout,
+  .archive-grid,
+  .game-layout,
+  .network-layout,
+  .recollection,
+  .phrase-grid,
+  .voice-layout,
+  .book-layout,
+  .recap-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .partner select {
+    font-size: 14px;
+  }
+
+  .duo-list dt {
+    font-size: 12px;
+  }
+  .duo-list > div {
+    padding: 11px 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .signatures {
+    grid-template-columns: 1fr;
+  }
+  .edge-list {
+    max-height: 325px;
+  }
+  .map-panel .panel-head {
+    margin-bottom: 6px;
+  }
+  .line-actions {
+    gap: 3px;
+    margin-left: auto;
+  }
+  .line-actions button,
+  .bookmark {
+    min-width: 37px;
+    min-height: 37px;
+  }
+  .results header,
+  .line-heading {
+    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 1px;
+  }
+  .results header time,
+  .line-heading time {
+    grid-area: 2/1;
+    margin-left: 0;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .results header .line-actions,
+  .line-heading > .bookmark,
+  .line-heading .line-actions {
+    grid-area: 1/2/3/3;
+  }
+  .line-heading strong {
+    overflow-wrap: anywhere;
+  }
+  .transcript p {
+    font-size: 14px;
+  }
+  .events {
+    order: 2;
+  }
+  .recollection > .stack {
+    display: contents;
+  }
+  .month-box {
+    order: 0;
+  }
+  .memory-thread {
+    order: 1;
+  }
+  .month-box .calendar {
+    gap: 4px;
+  }
+  .calendar button {
+    min-height: 40px;
+  }
+  .topic-line {
+    font-size: 13px;
+  }
+  .voice-line > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 3px 10px;
+  }
+  .voice-line time {
+    grid-area: 2/1;
+  }
+  .voice-line button span,
+  .voice-line button svg {
+    grid-row: span 2;
+  }
+  .voice-line b {
+    grid-row: 1;
+  }
+  .phrase-list button,
+  .mode-list button,
+  .slide-list button {
+    min-height: 45px;
+  }
+  .phrase-detail h2 {
+    font-size: 21px;
+  }
+
+  .adoption button {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .adoption button b {
+    min-width: 18px;
+  }
+  .adoption span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .book-preview,
+  .story-player {
+    position: static;
+    border: 0;
+    padding: 8px 0;
+    background: none;
+  }
+  .story-player {
+    padding-top: 0;
+  }
+  .book-preview canvas {
+    max-width: 100%;
+    max-height: 57svh;
+  }
+  .story-frame,
+  .film-strip {
+    width: min(100%, 29svh);
+    min-width: min(180px, 95%);
+    max-width: none;
+  }
+  .large-player {
+    padding: 0;
+  }
+  .large-player .story-frame,
+  .large-player .film-strip {
+    width: min(calc(100dvh * 0.5625 - 81px), 100%);
+  }
+  .story-dialog .popup-inner {
+    padding-inline: 10px;
+  }
+  .recap-settings {
+    display: flex;
+    flex-direction: column;
+  }
+  .recap-settings .panel-head {
+    order: 0;
+  }
+  .recap-settings .check-row {
+    order: 1;
+  }
+  .recap-settings > .privacy-note {
+    order: 3;
+  }
+  .recap-settings > .go {
+    order: 4;
+    text-align: left;
+    justify-content: flex-start;
+  }
+  .recap-settings .slide-list {
+    order: 5;
+    margin-top: 12px;
+    border-top: 1px solid var(--rule);
+  }
+  .mode-section,
+  .game-setup > h2 {
+    display: none;
+  }
+  .compact-mode select.field {
+    width: 100%;
+    max-width: 100%;
+  }
+  .game-setup .compact-mode {
+    display: grid;
+  }
+  .game-setup .game-actions .btn {
+    flex: 1 1 182px;
+  }
+  .game-setup .game-fields {
+    gap: 8px;
+  }
+  .game-setup .game-fields label {
+    min-width: 0;
+    flex: 1 1 76px;
+  }
+  .game-setup .game-fields select.field {
+    padding-inline: 7px;
+  }
+  .game-setup .game-fields label:last-child {
+    flex-grow: 1.32;
+  }
+  .muted-people {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .muted-people label {
+    overflow-wrap: anywhere;
+  }
+  .answer-result {
+    scroll-margin-block: 16px;
+  }
+  .review-list {
+    max-height: 46dvh;
+  }
+  .review-line {
+    gap: 9px;
+  }
+  .game-sheet h2 {
+    overflow-wrap: anywhere;
+  }
+  .game-setup {
+    gap: 13px;
+  }
+  .game-fields label {
+    flex: 1 1 100px;
+  }
+  .game-fields select.field {
+    font-size: 14px;
+  }
+  .answers {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .answers button {
+    min-height: 49px;
+    font-size: 15px;
+  }
+  .round .prompt {
+    min-height: 155px;
+  }
+  .answer-result {
+    flex-wrap: wrap;
+  }
+  .account-bars {
+    height: 116px;
+    gap: 2px;
+  }
+  .playback {
+    grid-template-columns: 36px 36px minmax(15px, 1fr) 36px auto;
+  }
+  .playback output {
+    grid-column: auto;
+    font-size: 12px;
+    min-width: 93px;
+    text-align: right;
+  }
+  .account-filter select.field {
+    max-width: 100%;
+  }
+  .account-filter label:has(select) {
+    flex: 1 1 160px;
+    gap: 5px;
+  }
+  .account-filter label:has(select) > select {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+@media (max-width: 389px) {
+  .heading > .compact-save span {
+    display: none;
+  }
+  .subnav {
+    gap: 0 12px;
+    font-size: 12px;
+  }
+  .playback {
+    grid-template-columns: 36px 36px minmax(15px, 1fr) 36px;
+  }
+  .playback output {
+    grid-column: 1/-1;
+    text-align: center;
+  }
+  .calendar button {
+    min-height: 36px;
+  }
+  .month-box .calendar {
+    gap: 2px;
+  }
+  .panel-head select.field {
+    max-width: 100%;
+  }
+}
+@media print {
+  .subnav,
+  .line-actions,
+  .context-link,
+  .bookmark,
+  .story-player button.icon-button {
+    display: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .racer,
+  .racer i,
+  .map-user {
+    transition: none;
+  }
+}

@@ -206,6 +206,7 @@ def test_timezone_rejects_forbidden_characters(tmp_path: Path):
         files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
     )
     assert response.status_code == 422
+    assert not list((tmp_path / "storage").rglob("*.json"))
 
 
 def test_dashboard_returns_500_for_corrupted_payload(tmp_path: Path):

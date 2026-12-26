@@ -22,7 +22,6 @@ async def lifespan(app: FastAPI):
     settings = load_settings()
 
     repo = AnalysisRepository(SQLiteConnectionFactory(settings.sqlite_path))
-    repo.mark_running_as_failed()
 
     storage = FileStorage(base_dir=settings.storage_base_dir)
 

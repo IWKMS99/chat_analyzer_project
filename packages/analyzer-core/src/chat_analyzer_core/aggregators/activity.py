@@ -16,11 +16,9 @@ class ActivityAggregator(BaseAggregator):
     def update(self, chunk: pd.DataFrame) -> None:
         if chunk.empty:
             return
-        for _, row in chunk[["hour", "from", "day_of_week", "date"]].iterrows():
-            sender = str(row["from"])
-            hour = int(row["hour"])
-            day = str(row["day_of_week"])
-            month = pd.Timestamp(row["date"]).strftime("%Y-%m")
+        columns = ["hour", "from", "day_of_week", "date"]
+        for hour, sender, day, date in chunk[columns].itertuples(index=False, name=None):
+            month = f"{date.year:04d}-{date.month:02d}"
             self.hourly[(hour, sender)] += 1
             self.weekday[(day, sender)] += 1
             self.monthly[(month, sender)] += 1
@@ -41,9 +39,11 @@ class ActivityAggregator(BaseAggregator):
             df = pd.DataFrame([(k[0], k[1], v) for k, v in counter.items()], columns=[idx, col, "count"])
             return df.pivot(index=idx, columns=col, values="count").fillna(0)
 
+        weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        periods = ["night", "morning", "day", "evening"]
         return {
             "hourly": _pivot(self.hourly, "hour", "from").reindex(range(24), fill_value=0),
-            "weekday": _pivot(self.weekday, "day_of_week", "from"),
+            "weekday": _pivot(self.weekday, "day_of_week", "from").reindex(weekdays, fill_value=0),
             "monthly": _pivot(self.monthly, "month", "from"),
-            "periods": _pivot(self.periods, "period", "from"),
+            "periods": _pivot(self.periods, "period", "from").reindex(periods, fill_value=0),
         }

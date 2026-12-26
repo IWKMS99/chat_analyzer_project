@@ -89,9 +89,9 @@ class AnalysisRepository:
             return None
         return self._row_to_dict(row)
 
-    def update_analysis(self, analysis_id: str, **fields: Any) -> None:
+    def update_analysis(self, analysis_id: str, **fields: Any) -> bool:
         if not fields:
-            return
+            return False
 
         unknown = [key for key in fields if key not in _MUTABLE_COLUMNS]
         if unknown:
@@ -102,13 +102,42 @@ class AnalysisRepository:
         assignments = ", ".join([f"{key} = :{key}" for key in fields])
         fields["analysis_id"] = analysis_id
         with closing(self._connection_factory()) as conn, conn:
-            conn.execute(f"UPDATE analyses SET {assignments} WHERE id = :analysis_id", fields)
+            cursor = conn.execute(f"UPDATE analyses SET {assignments} WHERE id = :analysis_id", fields)
+            return cursor.rowcount == 1
 
     def set_warnings(self, analysis_id: str, warnings: list[str]) -> None:
         self.update_analysis(analysis_id, warnings_json=json.dumps(warnings, ensure_ascii=False))
 
-    def mark_running_as_failed(self) -> None:
+    def list_pending_ids(self) -> list[str]:
+        with closing(self._connection_factory()) as conn:
+            rows = conn.execute(
+                "SELECT id FROM analyses WHERE status = ? AND expires_at > ? ORDER BY created_at, id",
+                (STATUS_QUEUED, iso_now()),
+            ).fetchall()
+        return [row["id"] for row in rows]
+
+    def claim_pending(self, analysis_id: str) -> dict[str, Any] | None:
+        """A stale or duplicate queue entry must not start a finished or expired job."""
+        now = iso_now()
         with closing(self._connection_factory()) as conn, conn:
+            cursor = conn.execute(
+                """
+                UPDATE analyses SET status = ?, phase = ?, progress_pct = 5, updated_at = ?
+                WHERE id = ? AND status = ? AND expires_at > ?
+                """,
+                (STATUS_RUNNING, PHASE_PARSING, now, analysis_id, STATUS_QUEUED, now),
+            )
+            if not cursor.rowcount:
+                return None
+            row = conn.execute("SELECT * FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
+        return self._row_to_dict(row)
+
+    def mark_running_as_failed(self) -> list[dict[str, Any]]:
+        with closing(self._connection_factory()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            interrupted = conn.execute(
+                "SELECT id, upload_path FROM analyses WHERE status = ?", (STATUS_RUNNING,)
+            ).fetchall()
             conn.execute(
                 """
                 UPDATE analyses
@@ -124,6 +153,7 @@ class AnalysisRepository:
                     STATUS_RUNNING,
                 ),
             )
+        return [dict(row) for row in interrupted]
 
     def list_recent_analyses(self, limit: int = 20) -> list[dict[str, Any]]:
         safe_limit = max(1, min(limit, 200))
@@ -140,9 +170,20 @@ class AnalysisRepository:
             rows = conn.execute("SELECT * FROM analyses WHERE expires_at <= ?", (compare,)).fetchall()
         return [self._row_to_dict(row) for row in rows]
 
-    def delete_analysis(self, analysis_id: str) -> None:
+    def delete_analysis(
+        self, analysis_id: str, *, remove_artifact: Callable[[str | None], None] | None = None
+    ) -> bool:
+        """Block concurrent result registration and retain the row on cleanup failure."""
         with closing(self._connection_factory()) as conn, conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT upload_path, result_path FROM analyses WHERE id = ?", (analysis_id,)).fetchone()
+            if row is None:
+                return False
+            if remove_artifact:
+                remove_artifact(row["upload_path"])
+                remove_artifact(row["result_path"])
             conn.execute("DELETE FROM analyses WHERE id = ?", (analysis_id,))
+            return True
 
     def healthcheck(self) -> bool:
         try:

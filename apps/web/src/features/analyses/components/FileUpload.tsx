@@ -1,109 +1,135 @@
-import { useRef, useState } from "react";
-
-import { Button } from "../../../components/ui/button";
-import { cn } from "../../../lib/utils";
+import { useId, useRef, useState } from "react";
+import { FileJson, Upload, X } from "lucide-react";
 import { useI18n } from "../../i18n/useI18n";
 
 interface Props {
-  disabled?: boolean;
-  onSubmit: (file: File) => void;
+  disabled: boolean;
+  onChange: () => void;
+  onSubmit: (file: File, timezone: string) => void;
 }
 
-function isJsonFile(file: File): boolean {
-  const fileName = file.name.toLowerCase();
-  return fileName.endsWith(".json") || file.type.includes("json");
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
+const zones = Array.from(new Set([localZone, "UTC", ...(intl.supportedValuesOf?.("timeZone") ?? [])]));
+
+function getServerHost() {
+  const runtime = globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string };
+  try {
+    return new URL(runtime.__CHAT_ANALYZER_API_BASE_URL__ || "/api", window.location.href).host;
+  } catch {
+    return window.location.host;
+  }
 }
 
-export function FileUpload({ disabled, onSubmit }: Props) {
-  const { t } = useI18n();
-  const [dragActive, setDragActive] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+export function FileUpload({ disabled, onSubmit, onChange }: Props) {
+  const { locale } = useI18n();
+  const ru = locale === "ru";
+  const [active, setActive] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const [timezone, setTimezone] = useState(localZone);
+  const input = useRef<HTMLInputElement>(null);
+  const hintId = useId();
 
-  const applyFile = (file: File | null) => {
-    if (!file) {
-      return;
-    }
-
-    if (!isJsonFile(file)) {
-      setSelectedFile(null);
-      setFileError(t("analyze.upload.invalid"));
-      return;
-    }
-
-    setSelectedFile(file);
-    setFileError(null);
-  };
+  function selectFile(candidate?: File) {
+    if (disabled) return;
+    const wrong = !!candidate && (!candidate.size || !/\.json$/i.test(candidate.name));
+    setInvalid(wrong);
+    setFile(candidate && !wrong ? candidate : null);
+    onChange();
+  }
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-heading text-ink">{t("analyze.upload.title")}</h2>
-      <div
-        className={cn(
-          "rounded-2xl border-2 border-dashed p-6 text-center transition duration-200 md:p-8",
-          dragActive && !disabled && "border-[var(--color-accent-strong)] bg-[var(--color-accent-soft)]/40",
-          !dragActive && "border-slate-300 bg-slate-50/70",
-          disabled && "cursor-not-allowed opacity-60"
-        )}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={t("analyze.upload.aria")}
-        onKeyDown={(event) => {
-          if (disabled) {
-            return;
-          }
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            inputRef.current?.click();
-          }
+    <form
+      className="srv-box srv-upload"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (file && !disabled) onSubmit(file, timezone);
+      }}
+    >
+      <h2>{ru ? "Новый отчёт" : "New report"}</h2>
+      <p className="srv-note" id={hintId}>
+        {ru ? "Сервер " : "The server at "}
+        <strong>{getServerHost()}</strong>
+        {ru
+          ? " получит переписку и сохранит отчёт. Его смогут открыть все, у кого есть доступ к серверу."
+          : " receives your chat and stores the report. Anyone with access to that server can open it."}
+      </p>
+      <input
+        type="file"
+        accept=".json,application/json"
+        ref={input}
+        hidden
+        disabled={disabled}
+        aria-label={ru ? "Файл чата" : "Chat file"}
+        onChange={(event) => {
+          const next = event.currentTarget.files?.[0];
+          if (next) selectFile(next);
+          event.currentTarget.value = "";
         }}
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!disabled) {
-            setDragActive(true);
-          }
-        }}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragActive(false);
-          if (disabled) {
-            return;
-          }
-          applyFile(event.dataTransfer.files?.[0] ?? null);
-        }}
-      >
-        <p className="text-sm text-slate-700">{t("analyze.upload.hint")}</p>
-        <Button
-          variant="ocean"
-          className="mt-4"
-          onClick={() => inputRef.current?.click()}
-          disabled={disabled}
+      />
+      <div className="srv-row">
+        <button
           type="button"
-        >
-          {t("analyze.upload.choose")}
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          className="hidden"
-          accept="application/json,.json"
+          className="srv-drop"
+          data-active={active}
           disabled={disabled}
-          onChange={(event) => applyFile(event.target.files?.[0] ?? null)}
-        />
+          aria-describedby={hintId}
+          onClick={() => input.current?.click()}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!disabled) setActive(true);
+          }}
+          onDragLeave={() => setActive(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setActive(false);
+            selectFile(event.dataTransfer.files[0]);
+          }}
+        >
+          <FileJson size={22} aria-hidden="true" />
+          <span>
+            <strong>{file?.name ?? (ru ? "Выбрать файл" : "Choose file")}</strong>
+            <small>
+              {file
+                ? new Intl.NumberFormat(locale, { style: "unit", unit: "byte" }).format(file.size)
+                : ru
+                  ? "Или перетащите сюда result.json из одного чата"
+                  : "Or drop a single chat’s result.json here"}
+            </small>
+          </span>
+        </button>
+        {file && (
+          <button
+            className="srv-btn srv-icon"
+            type="button"
+            disabled={disabled}
+            aria-label={ru ? "Убрать файл" : "Remove file"}
+            onClick={() => selectFile()}
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-white/70 p-3">
-        <span className="text-sm text-slate-700">
-          {selectedFile ? t("analyze.upload.selected", { name: selectedFile.name }) : t("analyze.upload.none")}
-        </span>
-        <Button disabled={disabled || !selectedFile} onClick={() => selectedFile && onSubmit(selectedFile)} type="button">
-          {t("analyze.upload.start")}
-        </Button>
-      </div>
-
-      {fileError && <p className="text-sm text-rose-700">{fileError}</p>}
-    </div>
+      {invalid && (
+        <p className="srv-error" role="alert">
+          {ru
+            ? "Выберите непустой файл JSON из Telegram Desktop."
+            : "Choose a non-empty JSON file from Telegram Desktop."}
+        </p>
+      )}
+      <label className="srv-field">
+        {ru ? "Часовой пояс отчёта" : "Report time zone"}
+        <select value={timezone} disabled={disabled} onChange={(event) => setTimezone(event.target.value)}>
+          {zones.map((zone) => (
+            <option key={zone}>{zone}</option>
+          ))}
+        </select>
+      </label>
+      <button className="srv-btn srv-primary" type="submit" disabled={!file || disabled}>
+        <Upload size={16} />
+        {disabled ? (ru ? "Отправляем…" : "Uploading…") : ru ? "Отправить на сервер" : "Upload to server"}
+      </button>
+    </form>
   );
 }
