@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Check, FileUp, ShieldCheck } from "lucide-react";
 import type { Selection } from "./useArchive";
 import { Dialog, useFormat } from "./ui";
-import { offline } from "../app/hooks/useUrlState";
+import { desktop, offline } from "../app/hooks/useUrlState";
 
 function Steps() {
   const { L } = useFormat();
@@ -20,8 +20,8 @@ function Steps() {
       </li>
       <li>
         {L(
-          "Выберите формат JSON и сохраните историю. Сами файлы и фото можно не скачивать.",
-          "Choose JSON and export. You can skip downloading media files.",
+          "Выберите JSON. Если хотите собрать книгу с фото или послушать голосовые, отметьте их при экспорте.",
+          "Choose JSON. Include photos or voice notes if you want to see them in a book or play them back.",
         )}
       </li>
       <li>{L("Откройте здесь файл result.json.", "Open result.json here.")}</li>
@@ -132,10 +132,7 @@ export function ArchiveDialog({
       )}
       <p className="privacy-note">
         <ShieldCheck />
-        {L(
-          "Файл обрабатывается в этой вкладке и никуда не отправляется.",
-          "Processed in this tab. Nothing gets uploaded.",
-        )}
+        {L("Переписка останется на этом устройстве.", "Your chats stay on this device.")}
       </p>
       {!picker && (
         <>
@@ -163,35 +160,62 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         )}
       </p>
       <Steps />
-      <h3>{L("Где хранится переписка", "Where messages live")}</h3>
-      <p>
-        {L(
-          "Локальный режим хранит чат в памяти вкладки до перезагрузки или замены файла. Сохраняются только язык и тема.",
-          "Local mode holds chats in memory until you reload or replace the file. Only language and theme are saved.",
+      <details className="help-topic">
+        <summary>{L("Где хранится переписка", "Where messages live")}</summary>
+        {desktop ? (
+          <>
+            <p>
+              {L(
+                "«Открыть чат» загружает файл в память на время просмотра. Книги и подборки нужно сохранить до смены файла или закрытия окна.",
+                "Open chat holds the file in memory. Save your books and selections before changing files or closing the window.",
+              )}
+            </p>
+            <p>
+              {L(
+                "Библиотека хранит сообщения и расшифровки в зашифрованной базе. Она блокируется через 15 минут бездействия. Восстановить забытый пароль нельзя.",
+                "The library keeps messages and transcripts in an encrypted database. It locks after 15 minutes of inactivity. A forgotten password cannot be recovered.",
+              )}
+            </p>
+            <p>
+              {L(
+                "Исходный JSON, медиа и сохранённые отчёты остаются обычными файлами. Для доступа к фото и записям оставьте папку выгрузки на месте.",
+                "The original JSON, media and exported reports stay outside the database. Keep the export folder in place to access photos and recordings.",
+              )}
+            </p>
+          </>
+        ) : (
+          <p>
+            {L(
+              "Локальный режим хранит чат в памяти вкладки до перезагрузки или замены файла. Сохраняются только язык и тема.",
+              "Local mode holds chats in memory until you reload or replace the file. Only language and theme are saved.",
+            )}
+          </p>
         )}
-      </p>
-      {!offline && (
+        {!offline && (
+          <p>
+            {L(
+              "В разделе «Серверные отчёты» выбранный там файл загружается на сервер. Отчёты видят все, у кого есть доступ к этому серверу.",
+              "Files you submit in Server reports go to your server. Anyone with access to it can view the reports.",
+            )}
+          </p>
+        )}
+      </details>
+      <details className="help-topic">
+        <summary>{L("Как считаются показатели", "How metrics work")}</summary>
         <p>
           {L(
-            "В разделе «Серверные отчёты» выбранный там файл загружается на сервер. Отчёты видят все, у кого есть доступ к этому серверу.",
-            "Files you submit in Server reports go to your server. Anyone with access to it can view the reports.",
+            "Время берём из поля date. При явном часовом поясе или единственной метке Unix пересчитываем в UTC. Дни считаем по календарю.",
+            "We use the clock in date, converting explicit offsets or Unix-only timestamps to UTC. Days follow the calendar.",
           )}
         </p>
-      )}
-      <h3>{L("Как считаются показатели", "How metrics work")}</h3>
-      <p>
-        {L(
-          "Время берём из поля date. При явном часовом поясе или единственной метке Unix пересчитываем в UTC. Дни считаем по календарю.",
-          "We use the clock in date, converting explicit offsets or Unix-only timestamps to UTC. Days follow the calendar.",
-        )}
-      </p>
-      <p>
-        {L(
-          "Для времени ответа берём медиану прямых ответов другим людям, когда обе реплики есть в файле. Фильтр действует на ответ.",
-          "Reply time is the median delay of explicit replies to other people when both messages exist. Filters apply to the reply.",
-        )}
-      </p>
-      <details className="notices">
+        <p>
+          {L(
+            "Для времени ответа берём медиану прямых ответов другим людям, когда обе реплики есть в файле. Фильтр действует на ответ.",
+            "Reply time is the median delay of explicit replies to other people when both messages exist. Filters apply to the reply.",
+          )}
+        </p>
+      </details>
+      <details className="notices help-topic">
         <summary>{L("Лицензии", "Licenses")}</summary>
         <p>{notices}</p>
       </details>

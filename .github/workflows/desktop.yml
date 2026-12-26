@@ -82,10 +82,39 @@ jobs:
         run: python apps/desktop/backend/notices.py --rust
       - name: Build application
         run: pnpm --filter @chat-analyzer/desktop tauri build --ci --bundles ${{ matrix.package }}
+      - name: Check desktop UI with the frozen library
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: node apps/web/tests/desktop-smoke.mjs apps/desktop/runtime/chat-library/chat-library
+      - name: Test native file export
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked --release exports::tests
       - name: Run packaged library on Windows
         if: runner.os == 'Windows'
         timeout-minutes: 3
         run: python apps/desktop/backend/check_binary.py apps/desktop/src-tauri/target/release/engine/chat-library.exe
+      - name: Verify the installed Linux engine
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: |
+          root="$RUNNER_TEMP/chat-analyzer-deb"
+          dpkg-deb -x apps/desktop/src-tauri/target/release/bundle/deb/*.deb "$root"
+          engine="$(find "$root" -type f -path '*/engine/chat-library' -print -quit)"
+          test -x "$engine"
+          test -s "$(dirname "$engine")/NOTICES-RUST.txt"
+          python apps/desktop/backend/check_binary.py "$engine"
+      - name: Verify the engine in the Mac disk image
+        if: runner.os == 'macOS'
+        timeout-minutes: 4
+        run: |
+          root="$RUNNER_TEMP/chat-analyzer-dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$root" apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          trap 'hdiutil detach "$root"' EXIT
+          engine="$root/Chat Analyzer.app/Contents/Resources/engine"
+          test -x "$engine/chat-library"
+          test -s "$engine/NOTICES-RUST.txt"
+          python apps/desktop/backend/check_binary.py "$engine/chat-library"
       - name: Save package
         uses: actions/upload-artifact@v4
         with:

@@ -216,7 +216,8 @@ function ExportStory({
         drawSlide(c, slides[index], index, slides.length, period);
         const blob = await canvasBlob(c);
         job.current.signal.throwIfAborted();
-        download(blob, "chat-" + (awards ? "award" : "story") + "-" + (index + 1) + ".png");
+        if (!(await download(blob, "chat-" + (awards ? "award" : "story") + "-" + (index + 1) + ".png")))
+          return;
       } else if (kind === "video") await saveVideo(slides, period, job.current.signal, set);
       else await saveStory(slides, period, kind, locale === "ru", set, job.current.signal);
       if (!job.current.signal.aborted) close();

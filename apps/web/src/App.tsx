@@ -43,6 +43,12 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
   );
   const [dialog, show] = useState<"open" | "help" | "chats" | "clear" | "menu" | null>(null);
   const [drag, dragging] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+  useEffect(() => {
+    const failed = (e: Event) => setSaveError((e as CustomEvent<string>).detail || "");
+    window.addEventListener("save-error", failed);
+    return () => window.removeEventListener("save-error", failed);
+  }, []);
   const [question, setQuestion] = useState<string>();
   useEffect(() => {
     if (page !== "library") setQuestion(undefined);
@@ -424,6 +430,26 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
             }}
           >
             {L("Закрыть файл", "Close file")}
+          </button>
+        </Dialog>
+      )}
+      {saveError !== undefined && (
+        <Dialog
+          title={L("Не удалось сохранить файл", "Could not save the file")}
+          onClose={() => setSaveError(undefined)}
+        >
+          <p>
+            {saveError
+              ? L("Оставьте расширение ", "Keep the file extension ") +
+                saveError +
+                L(" и попробуйте снова.", " and try again.")
+              : L(
+                  "Проверьте свободное место и доступ к папке. Попробуйте сохранить файл в другую папку.",
+                  "Check the available space and folder permissions. Try saving to another folder.",
+                )}
+          </p>
+          <button className="btn primary" onClick={() => setSaveError(undefined)}>
+            {L("Понятно", "OK")}
           </button>
         </Dialog>
       )}

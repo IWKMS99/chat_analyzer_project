@@ -164,8 +164,8 @@
 .vault .panel-head .actions {
   flex-wrap: wrap;
 }
-.vault .date-ends {
-  min-height: 28px;
+.vault .series-axis {
+  margin-bottom: 18px;
 }
 .vault h2 {
   overflow-wrap: anywhere;

@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod exports;
+
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
@@ -133,8 +135,8 @@ async fn library(
             let folder = rfd::AsyncFileDialog::new().pick_folder().await;
             selected_path(&mut request, folder.map(|f| f.path().to_owned()))?;
         }
-        "status" | "active" | "select" | "lock" | "unlock" | "remove" | "page" | "overview" | "search" | "index"
-        | "speech" | "media" | "context" | "install" => (),
+        "status" | "active" | "select" | "lock" | "unlock" | "remove" | "page" | "overview"
+        | "search" | "index" | "speech" | "media" | "context" | "install" => (),
         _ => return Err("operation".into()),
     }
     let worker = Arc::clone(engine.inner());
@@ -146,7 +148,11 @@ async fn library(
 fn main() {
     tauri::Builder::default()
         .manage(Arc::new(Engine::default()))
-        .invoke_handler(tauri::generate_handler![library, interrupt])
+        .invoke_handler(tauri::generate_handler![
+            library,
+            interrupt,
+            exports::save_output
+        ])
         .run(tauri::generate_context!())
         .expect("Could not start Chat Analyzer");
 }

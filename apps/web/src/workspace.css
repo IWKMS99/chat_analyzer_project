@@ -45,9 +45,20 @@ body:has(dialog[open]) {
 .popup-inner h2 {
   font-size: 21px;
 }
-.notices summary {
+.popup-inner:has(.help-topic) {
+  row-gap: 10px;
+}
+.help-topic {
+  border-top: 1px solid var(--rule);
+}
+.help-topic summary {
+  padding: 12px 0 4px;
   cursor: pointer;
-  color: var(--muted);
+  font-weight: 550;
+}
+.help-topic p {
+  margin: 8px 0;
+  line-height: 1.55;
 }
 .notices p {
   white-space: pre-wrap;

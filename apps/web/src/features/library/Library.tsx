@@ -32,8 +32,8 @@ import {
   type Command,
 } from "./bridge";
 import { saveFile } from "../../download";
-import { clock, ChartCursor, monthName } from "../studio/session";
-import { cut } from "../studio/shared";
+import { clock, ChartCursor, monthName, MonthAxis } from "../studio/session";
+import { cut, monthEntries } from "../studio/shared";
 import {
   SearchFilters,
   FilterToggle,
@@ -240,18 +240,15 @@ export default function Library({ open, lockVault, initialQuestion }: Props) {
   const add = (target?: number) =>
     job(async () => {
       const v = (await send({ op: "import", target })) as { read: number; skipped: number; added: number };
+      const existing = v.read - v.skipped - v.added;
       say(
-        L("Добавлено сообщений", "Messages added") +
-          " · " +
-          num(v.added) +
-          "   " +
-          L("Прочитано", "Read") +
-          " · " +
-          num(v.read) +
-          "   " +
-          L("Пропущено", "Skipped") +
-          " · " +
-          num(v.skipped),
+        [
+          L("Добавлено сообщений", "Messages added") + " · " + num(v.added),
+          existing > 0 && L("Уже в библиотеке", "Already in library") + " · " + num(existing),
+          v.skipped > 0 && L("Пропущено", "Skipped") + " · " + num(v.skipped),
+        ]
+          .filter(Boolean)
+          .join("   /   "),
       );
       mark([]);
       view(undefined);
@@ -948,11 +945,20 @@ function ChatRange({
   const voice = items.reduce((n, c) => n + (c.seconds || 0), 0);
   const [from, start] = useState(isoDay(room.first)),
     [to, end] = useState(isoDay(room.last));
-  const months = summary?.months || [];
+  const months = monthEntries(new Map((summary?.months || []).map((m) => [m.month, m])), (month) => ({
+    month,
+    count: 0,
+  })).map(([, m]) => m);
   const max = Math.max(1, ...months.map((m) => m.count));
   const last = months.findIndex((m) => m.month === to.slice(0, 7));
   const oneMonth = from.slice(0, 7) === to.slice(0, 7);
   const all = from === isoDay(room.first) && to === isoDay(room.last);
+  const emptyPeriod =
+    !!summary &&
+    !!from &&
+    !!to &&
+    from <= to &&
+    !months.some((m) => m.count && m.month >= from.slice(0, 7) && m.month <= to.slice(0, 7));
   const selectMonth = (i: number) => {
     const m = months[i];
     if (!m) return;
@@ -988,42 +994,31 @@ function ChatRange({
             </div>
           )}
         </dl>
-        <div className="account-bars" style={{ gap: Math.min(3, 140 / months.length) + "px" }}>
-          {months.map((m, i) => (
-            <span
-              key={m.month}
-              aria-hidden="true"
-              data-active={
-                all ||
-                (oneMonth && last === i) ||
-                (!oneMonth && from.slice(0, 7) <= m.month && to.slice(0, 7) >= m.month)
-              }
-            >
-              <i style={{ height: Math.max(1, (m.count / max) * 100) + "%" }} />
-            </span>
-          ))}
-          <ChartCursor
-            labels={months.map((m) => monthName(m.month, locale === "ru") + " · " + num(m.count))}
-            index={Math.max(0, last)}
-            change={selectMonth}
-          />
-        </div>
-        <div className="date-ends">
-          <span>{months[0] && monthName(months[0].month, locale === "ru")}</span>
-          {!all && (
-            <button
-              type="button"
-              className="go"
-              onClick={() => {
-                start(isoDay(room.first));
-                end(isoDay(room.last));
-              }}
-            >
-              {L("Всё время", "All time")}
-            </button>
-          )}
-          <span>{months.length > 1 && monthName(months[months.length - 1].month, locale === "ru")}</span>
-        </div>
+        {months.length > 1 && (
+          <>
+            <div className="account-bars" style={{ gap: Math.min(3, 140 / months.length) + "px" }}>
+              {months.map((m, i) => (
+                <span
+                  key={m.month}
+                  aria-hidden="true"
+                  data-active={
+                    all ||
+                    (oneMonth && last === i) ||
+                    (!oneMonth && from.slice(0, 7) <= m.month && to.slice(0, 7) >= m.month)
+                  }
+                >
+                  <i style={{ height: m.count ? Math.max(1, (m.count / max) * 100) + "%" : 0 }} />
+                </span>
+              ))}
+              <ChartCursor
+                labels={months.map((m) => monthName(m.month, locale === "ru") + " · " + num(m.count))}
+                index={Math.max(0, last)}
+                change={selectMonth}
+              />
+            </div>
+            <MonthAxis months={months.map((m) => m.month)} />
+          </>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1055,7 +1050,21 @@ function ChatRange({
             </label>
           </div>
           <div className="actions">
-            <button className="btn primary">{L("Открыть период", "Open period")}</button>
+            <button className="btn primary" disabled={emptyPeriod}>
+              {L("Открыть период", "Open period")}
+            </button>
+            {!all && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  start(isoDay(room.first));
+                  end(isoDay(room.last));
+                }}
+              >
+                {L("Всё время", "All time")}
+              </button>
+            )}
             {update && (
               <button type="button" className="btn" onClick={update}>
                 <RefreshCcw />
@@ -1065,10 +1074,15 @@ function ChatRange({
           </div>
         </form>
         <p className="note">
-          {L(
-            "Нажмите на месяц, чтобы выбрать его. Для интерактивного отчёта объём выбранного периода должен быть до 128 МиБ.",
-            "Choose a month above. Interactive reports support up to 128 MiB of selected data.",
-          )}
+          {emptyPeriod
+            ? L(
+                "В этот период сообщений нет. Выберите другие даты.",
+                "No messages in this period. Choose different dates.",
+              )
+            : L(
+                "Для подробного отчёта выберите до 128 МиБ сообщений.",
+                "For a detailed report, select up to 128 MiB of messages.",
+              )}
         </p>
       </section>
       <div className="archive-grid">

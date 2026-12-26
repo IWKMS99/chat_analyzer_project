@@ -357,10 +357,10 @@ export function Book() {
           pages.push(await canvasBlob(el, "image/jpeg", 0.96));
           if (!signal.aborted) set(i + 1);
         }
-        if (!signal.aborted) download(imagePdf(pages, W, H), "chat-book.pdf");
+        if (!signal.aborted) await download(imagePdf(pages, W, H), "chat-book.pdf");
       } else {
         const html = await readingCopy(edition, fmt, signal, set);
-        if (!signal.aborted) download(html, "chat-book.html");
+        if (!signal.aborted) await download(html, "chat-book.html");
       }
     } catch {
       if (!signal.aborted) fail(true);

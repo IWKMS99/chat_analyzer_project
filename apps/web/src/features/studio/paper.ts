@@ -1,13 +1,5 @@
 // Self-contained exports. Only encoded pixels, dimensions and page numbers enter the PDF.
-export function download(blob: Blob, filename: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
+export { download } from "../../download";
 
 export async function canvasBlob(canvas: HTMLCanvasElement, mime = "image/png", quality = 0.94) {
   // Repeated canvas.toBlob jobs can spend several seconds per page waiting for

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { download, canvasBlob } from "../studio/paper";
 import { Download } from "lucide-react";
 import type { Report } from "./engine";
 import { pad, useFormat } from "./ui";
@@ -114,10 +115,9 @@ export function ShareCard({ report, period, demo }: { report: Summary; period: s
         disabled={!ready}
         onClick={() => {
           if (!ref.current) return;
-          const a = document.createElement("a");
-          a.href = ref.current.toDataURL("image/png");
-          a.download = "chat-summary.png";
-          a.click();
+          void canvasBlob(ref.current)
+            .then((blob) => download(blob, "chat-summary.png"))
+            .catch(() => window.dispatchEvent(new CustomEvent("save-error")));
         }}
       >
         <Download />
