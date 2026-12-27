@@ -52,9 +52,10 @@ def test_mixed_desktop_export_reconciles_media_activity_and_reactions(tmp_path):
 
 def test_media_only_export_does_not_invent_vocabulary(tmp_path):
     path = tmp_path / "media.json"
-    path.write_text(json.dumps([{
-        "type": "message", "from": "Ada", "date_unixtime": "1735689600", "media_type": "voice_message"
-    }]), encoding="utf-8")
+    path.write_text(
+        json.dumps([{"type": "message", "from": "Ada", "date_unixtime": "1735689600", "media_type": "voice_message"}]),
+        encoding="utf-8",
+    )
     payload = analyze_chat_file(str(path), "invalid/zone")
     assert len(payload["metadata"]["warnings"]) == 1
     assert payload["summary"]["total_messages"] == 1

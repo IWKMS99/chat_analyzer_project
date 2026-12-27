@@ -6,12 +6,12 @@ import io
 import json
 from pathlib import Path
 import re
-from uuid import uuid4
 
-import ijson
 import sqlcipher3 as sql
 
-from archive_reader import Problem, identity, read_rows, unpack, media_path, string
+from archive_reader import Problem, media_path, string
+from library_import import ingest
+from search_index import ensure_index, fold, search_rows
 
 
 SCHEMA = """
@@ -34,32 +34,6 @@ CREATE INDEX IF NOT EXISTS unindexed_text ON msgs(chat,uid)
     WHERE vector IS NULL AND (text!='' OR length(transcript)>0);
 CREATE INDEX IF NOT EXISTS by_audio ON msgs(chat,uid) WHERE kind='voice' AND media!='';
 CREATE INDEX IF NOT EXISTS by_media ON msgs(kind,chat) WHERE media!='';
-CREATE VIRTUAL TABLE IF NOT EXISTS phrases USING fts5(content, tokenize='unicode61');
-CREATE TRIGGER IF NOT EXISTS add_phrase AFTER INSERT ON msgs WHEN NEW.text!='' OR NEW.transcript IS NOT NULL BEGIN
- INSERT INTO phrases(rowid,content) VALUES(NEW.uid,NEW.text||' '||coalesce(NEW.transcript,''));
-END;
-CREATE TRIGGER IF NOT EXISTS del_phrase AFTER DELETE ON msgs BEGIN
- DELETE FROM phrases WHERE rowid=OLD.uid;
-END;
-CREATE TRIGGER IF NOT EXISTS edit_phrase AFTER UPDATE OF text,transcript ON msgs
-WHEN NEW.text!=OLD.text OR NEW.transcript IS NOT OLD.transcript BEGIN
- DELETE FROM phrases WHERE rowid=OLD.uid;
- INSERT INTO phrases(rowid,content) VALUES(NEW.uid,NEW.text||' '||coalesce(NEW.transcript,''));
-END;
-"""
-PUT = """
-INSERT INTO msgs(chat,mid,stamp,person,sender,kind,text,media,duration,meta,transcript)
-VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(chat,mid) DO UPDATE SET
- stamp=excluded.stamp, person=excluded.person, sender=excluded.sender, kind=excluded.kind,
- text=excluded.text, duration=coalesce(excluded.duration,case when msgs.kind=excluded.kind and (excluded.media='' or msgs.media=excluded.media) then msgs.duration end), meta=excluded.meta,
- media=case when excluded.media='' and msgs.kind=excluded.kind then msgs.media else excluded.media end,
- vector=case when msgs.text=excluded.text and msgs.kind=excluded.kind
-   and (excluded.media='' or msgs.media=excluded.media)
-   and (excluded.transcript is null or excluded.transcript is msgs.transcript) then msgs.vector end,
- transcript=coalesce(excluded.transcript,case when msgs.kind=excluded.kind
-   and (excluded.media='' or msgs.media=excluded.media) then msgs.transcript end),
- segments=case when msgs.kind=excluded.kind and (excluded.media='' or msgs.media=excluded.media)
-   and (excluded.transcript is null or excluded.transcript is msgs.transcript) then msgs.segments end
 """
 # Avoid sending a whole multi-gigabyte database to the webview. Page on the stable (time, uid) pair.
 ROW_LIMIT = 2000
@@ -118,10 +92,6 @@ def where_chat(data, alias=""):
         # A single bound JSON array avoids SQLite's host parameter limit.
         return f"{alias}chat IN (SELECT value FROM json_each(?))", (json.dumps(keys),)
     return "1", ()
-
-
-def fold(value):
-    return (value or "").casefold().replace("ё", "е")
 
 
 def bounds(data):
@@ -196,6 +166,7 @@ class Library:
         elif not self.path.exists():
             raise Problem("missing")
         db = sql.connect(str(self.path), timeout=6)
+        verified = False
         try:
             db.row_factory = sql.Row
             if not db.execute("PRAGMA cipher_version").fetchone():
@@ -208,14 +179,16 @@ class Library:
             db.execute("PRAGMA secure_delete=ON")
             db.execute("PRAGMA cache_size=-16384")
             db.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            verified = True
             db.executescript(SCHEMA)
+            ensure_index(db, self.progress)
             self.conn = db
         except BaseException as error:
             db.close()
             if create:
                 self.path.unlink(missing_ok=True)
             if isinstance(error, sql.DatabaseError):
-                raise Problem("storage" if create else "password") from None
+                raise Problem("storage" if create or verified else "password") from None
             raise
 
     def chats(self):
@@ -230,139 +203,7 @@ class Library:
         return [dict(row) for row in rows]
 
     def ingest(self, path: Path, target=None):
-        if path.suffix.lower() != ".json" or not path.is_file():
-            raise Problem("invalid")
-        total = path.stat().st_size
-        processed = skipped = added = chats = 0
-        meta = None
-        owner = ""
-        touched = set()
-        db = self.db
-        # Each incoming chat has a staging id. Its identity can occur *after* the messages array.
-        try:
-            with db:
-                db.execute("BEGIN IMMEDIATE")
-                for stage, value in read_rows(path):
-                    if stage == "owner":
-                        owner = "user" + value if value.isdigit() else value
-                    elif stage == "begin":
-                        if meta is not None:
-                            raise Problem("invalid")
-                        meta = value
-                        key = uuid4().hex
-                        temp = db.execute("INSERT INTO chats(identity,name) VALUES(?,?)", (key, "")).lastrowid
-                        n = 0
-                    elif stage == "meta":
-                        meta[value[0]] = value[1]
-                    elif stage == "message":
-                        processed += 1
-                        n += 1
-                        if processed % 1000 == 0:
-                            self.progress("reading", processed, 0)
-                        values = unpack(value, n)
-                        if not values:
-                            skipped += 1
-                            continue
-                        mid, stamp, person, sender, kind, text, link, duration, extra = values
-                        asset = media_path(path.parent, link, kind, exists=False)
-                        if asset and not media_path(path.parent, link, kind):
-                            asset = None
-                        media = ""
-                        if asset:
-                            info = asset.stat()
-                            media = json.dumps([str(path.parent), link, info.st_size, info.st_mtime_ns])
-                        transcript = string(value.get("transcription")) or string(value.get("transcript"))
-                        db.execute(
-                            PUT,
-                            (
-                                temp,
-                                mid,
-                                stamp,
-                                person,
-                                sender,
-                                kind,
-                                text,
-                                media,
-                                duration,
-                                extra,
-                                transcript or None,
-                            ),
-                        )
-                    elif stage == "end":
-                        name = string(meta.get("name")) or path.stem
-                        source_id = identity(meta.get("id"))
-                        mode = string(meta.get("type"))
-                        name_key = mode + "/" + source_id if source_id else "local/" + key
-                        existing = db.execute(
-                            "SELECT id,identity,owner FROM chats WHERE identity=?", (name_key,)
-                        ).fetchone()
-                        if target:
-                            if chats:
-                                raise Problem("one_chat")
-                            existing = db.execute(
-                                "SELECT id,identity,owner FROM chats WHERE id=?", (int(target),)
-                            ).fetchone()
-                            if not existing or (
-                                source_id
-                                and existing["identity"] != name_key
-                                and not existing["identity"].startswith("local/")
-                            ):
-                                raise Problem("wrong_chat")
-                        received = db.execute("SELECT count(*) FROM msgs WHERE chat=?", (temp,)).fetchone()[0]
-                        if not received:
-                            db.execute("DELETE FROM chats WHERE id=?", (temp,))
-                        elif existing:
-                            dest = existing["id"]
-                            if owner and existing["owner"] and existing["owner"] != owner:
-                                raise Problem("wrong_account")
-                            touched.add(dest)
-                            before = db.execute("SELECT count(*) FROM msgs WHERE chat=?", (dest,)).fetchone()[0]
-                            self.progress("merging", 0, received)
-                            # Keep the stable uid and transcript of unchanged messages.
-                            cursor = db.execute(
-                                """SELECT mid,stamp,person,sender,kind,text,media,duration,meta,transcript
-                                                   FROM msgs WHERE chat=?""",
-                                (temp,),
-                            )
-                            count = 0
-                            while batch := cursor.fetchmany(500):
-                                db.executemany(PUT, ((dest, *row) for row in batch))
-                                count += len(batch)
-                                self.progress("merging", count, received)
-                            db.execute("DELETE FROM chats WHERE id=?", (temp,))
-                            db.execute(
-                                "UPDATE chats SET name=?,owner=coalesce(nullif(?,''),owner) WHERE id=?",
-                                (name, owner, dest),
-                            )
-                            added += (
-                                db.execute("SELECT count(*) FROM msgs WHERE chat=?", (dest,)).fetchone()[0] - before
-                            )
-                        else:
-                            added += received
-                            touched.add(temp)
-                            db.execute(
-                                "UPDATE chats SET identity=?, name=?, kind=?,owner=? WHERE id=?",
-                                (name_key, name, mode, owner, temp),
-                            )
-                        chats += 1
-                        meta = None
-                        self.progress("import", value, total)
-                if not chats or not processed or processed == skipped or meta is not None:
-                    raise Problem("empty")
-                if owner:
-                    # Telegram does not guarantee object key ordering. Account metadata
-                    # can follow chats.list, including when merging older exports.
-                    for room in touched:
-                        previous = db.execute("SELECT owner FROM chats WHERE id=?", (room,)).fetchone()
-                        if previous and previous[0] and previous[0] != owner:
-                            raise Problem("wrong_account")
-                        db.execute("UPDATE chats SET owner=? WHERE id=?", (owner, room))
-                self.progress("import", total, total)
-        except (ijson.JSONError, UnicodeError, ValueError, OverflowError, RuntimeError) as exc:
-            if isinstance(exc, RuntimeError) and not isinstance(exc.__cause__, StopIteration):
-                raise
-            raise Problem("invalid") from None
-        return {"added": added, "skipped": skipped, "read": processed, "chats": chats}
+        return ingest(self.db, path, target, self.progress)
 
     def overview(self, data):
         where, args = bounds(data)
@@ -438,20 +279,7 @@ class Library:
 
     def find(self, data):
         where, args = bounds(data)
-        question = string(data.get("query"))[:512]
-        tokens = re.findall(r"[^\W_]+", question, re.UNICODE)[:15]
-        offset = min(1000000, max(0, int(data.get("offset", 0))))
-        if tokens:
-            terms = " AND ".join(f'"{t}"*' for t in tokens)
-            sql_text = f"""SELECT m.* FROM phrases f JOIN msgs m ON f.rowid=m.uid
-                        WHERE phrases MATCH ? AND {where} ORDER BY rank, stamp DESC, uid DESC"""
-            args = (terms, *args)
-        else:
-            if question:
-                where += " AND instr(text,?)>0"
-                args += (question,)
-            sql_text = f"SELECT * FROM msgs WHERE {where} ORDER BY stamp DESC, uid DESC"
-        rows = self.db.execute(sql_text + " LIMIT 41 OFFSET ?", (*args, offset))
+        rows = search_rows(self.db, string(data.get("query")), data.get("offset", 0), where, args)
         return [preview(row) for row in rows]
 
     @staticmethod

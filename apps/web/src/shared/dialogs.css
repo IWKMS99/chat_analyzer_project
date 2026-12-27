@@ -1,0 +1,236 @@
+.share-card {
+  max-height: 58dvh;
+  max-width: 100%;
+  margin: auto;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+}
+.privacy-note,
+.note {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.panel .note {
+  margin-top: 14px;
+}
+.privacy-note {
+  align-items: flex-start;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.privacy-note svg {
+  margin-top: 1px;
+}
+.popup {
+  margin: auto;
+  max-height: 90dvh;
+  width: min(calc(100% - 28px), 470px);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  overscroll-behavior: contain;
+}
+.popup::backdrop {
+  background: rgb(6 18 31 / 0.38);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.popup-inner {
+  padding: 22px 24px 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.popup-inner h2 {
+  font-size: 21px;
+}
+.popup-inner:has(.help-topic) {
+  row-gap: 10px;
+}
+.help-topic {
+  border-top: 1px solid var(--rule);
+}
+.help-topic summary {
+  padding: 12px 0 4px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.help-topic p {
+  margin: 8px 0;
+  line-height: 1.55;
+}
+.notices p {
+  white-space: pre-wrap;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pick-day,
+.pick-hour {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.pick-day button {
+  padding: 0;
+  min-height: 44px;
+}
+.pick-hour {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.pick-hour button {
+  display: grid;
+  min-height: 48px;
+  border-radius: 6px;
+  background: var(--ground);
+  padding: 4px;
+}
+.pick-hour .chosen,
+.pick-hour button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.steps {
+  list-style: decimal;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+}
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--ground);
+  border: 1px dashed var(--ui);
+  border-radius: 10px;
+  padding: 26px 8px;
+}
+.drop-zone:hover,
+.drop-zone.drag {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.drop-zone svg {
+  color: var(--accent);
+}
+.drop-zone span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.drop-overlay {
+  position: fixed;
+  inset: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+  border: 2px dashed var(--chart);
+  background: var(--surface);
+  opacity: 0.96;
+  z-index: 10;
+  font-size: 18px;
+}
+.chat-options {
+  max-height: 38dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.chat-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  min-height: 46px;
+  padding: 5px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.chat-options button:hover:not(:disabled) {
+  background: var(--soft);
+}
+.chat-options button small {
+  margin-left: auto;
+  max-width: 40%;
+}
+.chat-options.chat-picker {
+  max-height: min(53dvh, 480px);
+  overscroll-behavior: contain;
+}
+.chat-picker button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 7px;
+  padding: 8px 6px;
+}
+.chat-picker button[aria-current] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.chat-picker button span {
+  grid-column: 2;
+}
+.chat-picker button small {
+  max-width: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chat-options button:disabled {
+  color: var(--muted);
+}
+.actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.date-fields label {
+  display: grid;
+  gap: 6px;
+}
+.date-fields input {
+  width: 100%;
+}
+.popup .btn.primary {
+  width: 100%;
+}
+.pending,
+.empty,
+.alert {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.alert {
+  margin-bottom: 20px;
+}
+.alert span {
+  flex: 1;
+  color: var(--danger);
+}
+.panel .empty {
+  border: 0;
+  padding: 16px 0;
+}
+.pager {
+  color: var(--muted);
+  font-size: 13px;
+  gap: 14px;
+}
+.panel > .pager {
+  margin-top: 16px;
+  display: flex;
+}
+.pager button {
+  min-height: 32px;
+}

@@ -25,7 +25,10 @@ def test_cleanup_expired_removes_files_and_rows(tmp_path: Path):
     storage.write_json(created["upload_path"], {"messages": []})
 
     result_path = "results/expired.json"
-    storage.write_json(result_path, {"analysis_id": "expired", "summary": {}, "tabs": [], "widgets": [], "datasets": {}, "metadata": {}})
+    storage.write_json(
+        result_path,
+        {"analysis_id": "expired", "summary": {}, "tabs": [], "widgets": [], "datasets": {}, "metadata": {}},
+    )
     repo.update_analysis("expired", result_path=result_path)
 
     runner = TaskRunner(repo=repo, storage=storage, workers=1, cleanup_interval_seconds=600)
@@ -85,9 +88,9 @@ def test_worker_does_not_leave_results_if_deleted_during_write(tmp_path, monkeyp
     repo = build_repo(tmp_path / "analyses.db")
     storage = FileStorage(str(tmp_path / "storage"))
     repo.create_analysis("job", "UTC", "uploads/job.json", ttl_seconds=3600)
-    storage.write_json("uploads/job.json", {
-        "messages": [{"type": "message", "from": "Ada", "date": "2026-01-01", "text": "Hi"}]
-    })
+    storage.write_json(
+        "uploads/job.json", {"messages": [{"type": "message", "from": "Ada", "date": "2026-01-01", "text": "Hi"}]}
+    )
     write_json = storage.write_json
 
     def write_while_deleting(path, payload):

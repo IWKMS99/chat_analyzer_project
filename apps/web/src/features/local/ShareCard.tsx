@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { download, canvasBlob } from "../studio/paper";
 import { Download } from "lucide-react";
 import type { Report } from "./engine";
-import { pad, useFormat } from "./ui";
+import { pad, useFormat } from "../../shared/ui";
 
 // The renderer accepts no chat names, people, search terms, IDs or message excerpts.
 type Summary = Pick<Report, "total" | "words" | "reactions" | "heat" | "streak" | "replies">;
@@ -94,7 +94,7 @@ export function ShareCard({ report, period, demo }: { report: Summary; period: s
     return () => {
       live = false;
     };
-  }, [period, report, fmt.locale, demo]);
+  }, [period, report, fmt, demo]);
   return (
     <>
       <canvas

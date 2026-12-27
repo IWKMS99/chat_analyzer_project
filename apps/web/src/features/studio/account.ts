@@ -14,7 +14,7 @@ import {
 } from "./shared";
 import type { Message } from "../local/parser";
 import { top, URL as URLS, STOP_WORDS } from "../local/metrics";
-import type { Kind } from "../local/engine";
+import { fold, type Kind } from "../../shared/message";
 
 function domainsOf(row: Message) {
   if (!row.links?.length && !/(?:https?:\/\/|www\.|t\.me\/)/i.test(row.text)) return [];
@@ -279,13 +279,10 @@ const aliased = [
   ["работ", "проект", "задач", "work", "project", "task"],
 ];
 const stems = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/ё/g, "е")
-    .replace(
-      /(?:иями|ами|ого|ыми|его|ому|ем[уы]|ить|ать|ять|лся|лась|ете|ый|ий|ой|ая|ое|ые|ых|ов|ах|ях|ам|ям|ом|ем|ие|ей|ть|у|ю|а|я|ы|и|е|о|s|ed|ing)$/u,
-      "",
-    );
+  fold(text).replace(
+    /(?:иями|ами|ого|ыми|его|ому|ем[уы]|ить|ать|ять|лся|лась|ете|ый|ий|ой|ая|ое|ые|ых|ов|ах|ях|ам|ям|ом|ем|ие|ей|ть|у|ю|а|я|ы|и|е|о|s|ed|ing)$/u,
+    "",
+  );
 const monthKeys = [
   "январ",
   "феврал",
@@ -315,7 +312,7 @@ const enMonths = [
   "december",
 ];
 export function understand(q: string) {
-  const query = q.toLowerCase().trim().replace(/ё/g, "е");
+  const query = fold(q.trim());
   const tokens = query.match(/[\p{L}\d]+/gu) || [];
   const byMonth = (word: string) => {
     const en = enMonths.indexOf(word);
@@ -366,10 +363,10 @@ export function findAcross(
   const { query, month, year, hasLinks, stemsByGroup } = parsed;
   const limit = 20,
     offset = Math.max(0, Math.min(9980, args.offset || 0));
-  const who = args.author?.trim().toLowerCase().replace(/ё/g, "е");
+  const who = args.author && fold(args.author.trim());
   let total = 0;
   type Hit = { score: number; chat: number; row: Message };
-  let matches: Hit[] = [];
+  const matches: Hit[] = [];
   function rank(a: Hit, b: Hit) {
     return b.score - a.score || b.row.time - a.row.time;
   }
@@ -379,9 +376,7 @@ export function findAcross(
     const authors = who
       ? new Set(
           [...chat.names]
-            .filter(
-              ([id, name]) => id.toLowerCase() === who || name.toLowerCase().replace(/ё/g, "е").includes(who),
-            )
+            .filter(([id, name]) => fold(id) === who || fold(name).includes(who))
             .map(([id]) => id),
         )
       : undefined;
@@ -389,9 +384,7 @@ export function findAcross(
     for (const m of span(chat, args)) {
       if (authors && !authors.has(m.person)) continue;
       if (args.kind && args.kind !== m.kind) continue;
-      const text = (m.text + " " + (m.transcript || "") + " " + (m.links?.join(" ") || ""))
-        .toLowerCase()
-        .replace(/ё/g, "е");
+      const text = fold(m.text + " " + (m.transcript || "") + " " + (m.links?.join(" ") || ""));
       let score = 0;
       if (args.exact) {
         if (query && !text.includes(query)) continue;
@@ -441,6 +434,7 @@ export function voiceNotes(
 ) {
   const counts = new Map<string, number>(),
     topics = new Map<string, number>();
+  const search = fold(query?.trim() ?? "");
   const notes = chat.messages.filter((m) => m.kind === "voice" && (!author || m.person === author));
   let withLength = 0,
     withText = 0,
@@ -456,8 +450,7 @@ export function voiceNotes(
       withText++;
       for (const t of wordsOf(m.transcript)) add(topics, t);
     }
-    if (!query || ((m.transcript || "") + " " + m.text).toLowerCase().includes(query.toLowerCase()))
-      found.push(m);
+    if (!search || fold((m.transcript || "") + " " + m.text).includes(search)) found.push(m);
   }
   const byDuration = top(
     notes.filter((n) => n.seconds !== undefined).map((row) => ({ row, count: row.seconds || 0 })),

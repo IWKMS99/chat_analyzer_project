@@ -32,7 +32,9 @@ class TemporalAggregator(BaseAggregator):
                 if dt < self.prev_date:
                     self.out_of_order_count += 1
                     if self.out_of_order_count <= 3 or self.out_of_order_count % 1000 == 0:
-                        logger.warning("Out-of-order message detected in TemporalAggregator: %s < %s", dt, self.prev_date)
+                        logger.warning(
+                            "Out-of-order message detected in TemporalAggregator: %s < %s", dt, self.prev_date
+                        )
                     self.prev_sender = sender
                     self.prev_date = dt
                     continue
@@ -56,7 +58,9 @@ class TemporalAggregator(BaseAggregator):
         daily.index = pd.to_datetime(daily.index)
         avg_response = float(self.response_sum / self.response_count) if self.response_count else 0.0
 
-        response_rows = [{"response_min": minute, "count": count} for minute, count in sorted(self.response_hist.items())]
+        response_rows = [
+            {"response_min": minute, "count": count} for minute, count in sorted(self.response_hist.items())
+        ]
         interval_rows = [{"interval_sec": sec, "count": count} for sec, count in sorted(self.interval_hist.items())]
         response_df = pd.DataFrame(response_rows) if response_rows else pd.DataFrame()
         interval_df = pd.DataFrame(interval_rows) if interval_rows else pd.DataFrame()

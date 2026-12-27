@@ -1,4 +1,4 @@
-import type { Kind } from "../local/engine";
+import type { Kind } from "../../shared/message";
 export interface Stored {
   id: number;
   name: string;
@@ -33,7 +33,7 @@ export interface Status {
   exists: boolean;
   unlocked: boolean;
   chats: Stored[];
-  models: { id: string; size: number; ready: boolean }[];
+  models: { id: ModelId; size: number; ready: boolean }[];
 }
 export interface Overview {
   people: number;
@@ -52,7 +52,65 @@ export interface Media {
   segments: Segment[];
 }
 export type Progress = { phase: string; done: number; total: number };
-export type Command = { op: string; [k: string]: unknown };
+export const modelLabels = {
+  "multilingual-e5-small": "Multilingual E5",
+  "faster-whisper-small": "Whisper Small",
+  "faster-whisper-tiny": "Whisper Tiny",
+};
+export type ModelId = keyof typeof modelLabels;
+export type SpeechModel = Exclude<ModelId, "multilingual-e5-small">;
+export type ImportSummary = {
+  read: number;
+  added: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  chats: number;
+};
+type Period = { from: string; to: string };
+type PageCursor = [number, number] | null;
+type Page = { messages: unknown[]; after: PageCursor };
+type Scope = { chat?: number; chats?: never } | { chats: number[]; chat?: never };
+export type SearchQuery = Partial<Period> & {
+  query: string;
+  offset: number;
+  author?: string;
+  kind?: Kind;
+  chat: number;
+  semantic?: boolean;
+};
+
+// Wire contract shared by all callers. Only the native picker can supply a filesystem path.
+type Operation<Reply, Args = object> = { reply: Reply; args: Args };
+type Protocol = {
+  status: Operation<Status>;
+  active: Operation<boolean>;
+  lock: Operation<Status>;
+  select: Operation<Status, { number: number }>;
+  unlock: Operation<Status, { password: string; create: boolean }>;
+  import: Operation<ImportSummary, { target?: number }>;
+  remove: Operation<Status, { chat: number }>;
+  install: Operation<Status, { model: ModelId; local?: boolean }>;
+  page: Operation<Page, Period & { chat: number; after: PageCursor }>;
+  overview: Operation<Overview, Scope>;
+  context: Operation<Hit[], { uid: number }>;
+  media: Operation<Media, { uid: number }>;
+  search: Operation<Hit[], SearchQuery>;
+  index: Operation<number, { chat: number }>;
+  speech: Operation<
+    { count: number; failed: number },
+    {
+      chat: number;
+      model: SpeechModel;
+      language: string;
+      uid?: number;
+    }
+  >;
+};
+type Op = keyof Protocol;
+export type Command<K extends Op = Op> = {
+  [P in K]: { op: P } & Protocol[P]["args"];
+}[K];
 
 interface Native {
   core: { invoke: <T>(name: string, payload?: Record<string, unknown>) => Promise<T> };
@@ -70,13 +128,13 @@ const afterReload =
         .catch(() => undefined)
     : undefined;
 
-export async function request<T>(data: Command): Promise<T> {
+export async function request<K extends Op>(data: Command<K> & { op: K }): Promise<Protocol[K]["reply"]> {
   if (afterReload) await afterReload;
   const notify = (unlocked: boolean) =>
     window.dispatchEvent(new CustomEvent("library-session", { detail: unlocked }));
   try {
-    const result = await native().core.invoke<T>("library", { request: data });
-    if (["lock", "unlock", "status"].includes(data.op)) notify((result as Status).unlocked);
+    const result = await native().core.invoke<Protocol[K]["reply"]>("library", { request: data });
+    if (typeof result === "object" && result !== null && "unlocked" in result) notify(result.unlocked);
     return result;
   } catch (e) {
     if (String(e) === "locked" || String(e) === "engine") notify(false);
@@ -85,58 +143,6 @@ export async function request<T>(data: Command): Promise<T> {
 }
 export function interrupt() {
   return native().core.invoke("interrupt");
-}
-
-export const modelLabels: Record<string, string> = {
-  "multilingual-e5-small": "Multilingual E5",
-  "faster-whisper-small": "Whisper Small",
-  "faster-whisper-tiny": "Whisper Tiny",
-};
-
-export function stamp(seconds: number, subtitle = false) {
-  const ms = Math.round(seconds * 1000);
-  const two = (n: number) => (n < 10 ? "0" + n : String(n));
-  return (
-    (seconds >= 3600 || subtitle ? two(Math.floor(ms / 3600000)) + ":" : "") +
-    two(Math.floor(ms / 60000) % 60) +
-    ":" +
-    two(Math.floor(ms / 1000) % 60) +
-    (subtitle ? "," + String((ms % 1000) + 1000).slice(1) : "")
-  );
-}
-export function srt(parts: Segment[]) {
-  return parts
-    .map(
-      (s, i) =>
-        i + 1 + "\n" + stamp(s.start, true) + " --> " + stamp(s.end, true) + "\n" + s.text.trim() + "\n",
-    )
-    .join("\n");
-}
-export function summarize(parts: Segment[]) {
-  const stop = new Set(
-    "это вот очень уже быть как что чтобы когда этот где или поэтому просто надо потом тогда всё все еще если про мне здесь мой сейчас тоже еще уже нас this what that from when with your will were have been really here about for the and you so".split(
-      " ",
-    ),
-  );
-  const freq = new Map<string, number>();
-  const words = parts.map((p) =>
-    Array.from(new Set((p.text.toLowerCase().match(/[\p{L}]{4,}/gu) || []).filter((t) => !stop.has(t)))),
-  );
-  for (const entry of words) for (const term of entry) freq.set(term, (freq.get(term) || 0) + 1);
-  const topics = [...freq.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([w]) => w);
-  const selected = words
-    .map((list, i) => ({
-      idx: i,
-      value: list.reduce((s, w) => s + Math.log(1 + (freq.get(w) || 0)), 0) / Math.sqrt(list.length + 1),
-    }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 3)
-    .sort((a, b) => a.idx - b.idx)
-    .map((x) => x.idx);
-  return { topics, selected };
 }
 
 export async function loadSelection(
@@ -168,11 +174,11 @@ export async function loadSelection(
         JSON.stringify({ id: c.id, name: c.name, type: c.kind }).slice(0, -1) +
         ',"messages":[',
     );
-    let after: number[] | null = null;
+    let after: PageCursor = null;
     let full = false;
     do {
       if (aborted()) throw new Error("cancelled");
-      const batch: { messages: unknown[]; after: number[] | null } = await request({
+      const batch: Page = await request({
         op: "page",
         chat: c.id,
         after,

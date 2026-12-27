@@ -62,7 +62,9 @@ class NlpAggregator(BaseAggregator):
                     "lexical_diversity": (unique_words / total_words) if total_words else 0.0,
                 }
             )
-        vocab_df = pd.DataFrame(vocab_rows).sort_values("lexical_diversity", ascending=False) if vocab_rows else pd.DataFrame()
+        vocab_df = (
+            pd.DataFrame(vocab_rows).sort_values("lexical_diversity", ascending=False) if vocab_rows else pd.DataFrame()
+        )
 
         emoji_df = pd.DataFrame(self.emoji_counts.most_common(100), columns=["emoji", "count"])
 
@@ -77,7 +79,11 @@ class NlpAggregator(BaseAggregator):
                     "messages": int(cnt),
                 }
             )
-        user_sent_df = pd.DataFrame(user_sent_rows).sort_values("sentiment_mean", ascending=False) if user_sent_rows else pd.DataFrame()
+        user_sent_df = (
+            pd.DataFrame(user_sent_rows).sort_values("sentiment_mean", ascending=False)
+            if user_sent_rows
+            else pd.DataFrame()
+        )
 
         day_sent_rows = []
         for day, cnt in self.sentiment_day_count.items():

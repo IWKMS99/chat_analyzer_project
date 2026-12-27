@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChartColumn, ArrowUpRight, Trash2 } from "lucide-react";
 import type { Stored } from "./bridge";
-import { Panel, Pager, Empty, useFormat, isoDay } from "../local/ui";
+import { Panel, Pager, Empty, useFormat, isoDay } from "../../shared/ui";
 
 type Props = {
   chats: Stored[];

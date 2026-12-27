@@ -18,7 +18,9 @@ async def managed_upload_temp_file(upload_file: UploadFile, max_size_bytes: int)
             while chunk := await upload_file.read(1024 * 1024):
                 current_size += len(chunk)
                 if current_size > max_size_bytes:
-                    raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="File exceeds upload limit")
+                    raise HTTPException(
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="File exceeds upload limit"
+                    )
                 tmp.write(chunk)
         if current_size == 0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty")

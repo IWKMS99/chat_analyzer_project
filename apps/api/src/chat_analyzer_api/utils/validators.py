@@ -20,7 +20,9 @@ def normalize_timezone(timezone_name: str | None) -> str:
     if len(candidate) > _MAX_TIMEZONE_LEN:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Timezone is too long")
     if "\x00" in candidate:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Timezone contains forbidden characters")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Timezone contains forbidden characters"
+        )
 
     try:
         ZoneInfo(candidate)

@@ -4,7 +4,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import App from "./App";
 import "./styles.css";
-import "./workspace.css";
+import "./shared/controls.css";
+import "./features/app/layout.css";
+import "./features/local/overview.css";
+import "./shared/dialogs.css";
+import "./features/local/details.css";
+import "./features/app/responsive.css";
+import "./features/app/print.css";
 import "./features/studio/studio.css";
 import "./features/studio/editions.css";
 import "./features/studio/narrow.css";

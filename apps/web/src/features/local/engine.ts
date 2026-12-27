@@ -1,4 +1,5 @@
 import type { ExportSource } from "./input";
+import type { Kind } from "../../shared/message";
 import { runStudy, type StudyRequest, type StudyResult } from "../studio/study";
 import { buildReport, matches } from "./metrics";
 import { type Chat, type Message, ImportError, readExport, mergeExports, MAX_LOCAL_BYTES } from "./parser";
@@ -6,7 +7,7 @@ import { type Chat, type Message, ImportError, readExport, mergeExports, MAX_LOC
 export { MAX_LOCAL_BYTES } from "./parser";
 export const MAX_PAGE_SIZE = 500;
 
-export type Kind = "text" | "photo" | "video" | "voice" | "sticker" | "file" | "other";
+export type { Kind } from "../../shared/message";
 
 export interface Person {
   id: string;
@@ -179,8 +180,8 @@ export class LocalEngine {
             if (bytes > MAX_LOCAL_BYTES) throw new ImportError("too_large");
             chats.push(...(await readExport(file)));
           }
+          chats = mergeExports(chats);
         }
-        if (request.type === "load" && chats.length > 1) chats = mergeExports(chats);
         const index =
           request.type === "select" ? request.index : chats.findIndex((chat) => chat.messages.length);
         // Keep the previous chat on any load or selection error.

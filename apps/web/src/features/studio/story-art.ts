@@ -4,7 +4,7 @@ import { zipSync } from "fflate";
 import { font, fitted, download, canvasBlob } from "./paper";
 import type { Prize } from "./recognition";
 import type { Data } from "./study";
-import type { useFormat } from "../local/ui";
+import type { useFormat } from "../../shared/ui";
 import { cut } from "./shared";
 type Format = ReturnType<typeof useFormat>;
 export type Slide = {

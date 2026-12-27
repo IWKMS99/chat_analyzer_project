@@ -1,6 +1,6 @@
-import type { Moment } from "./shared";
-import type { useFormat } from "../local/ui";
-import { clock, smallText } from "./session";
+import { smallText, type Moment } from "./shared";
+import type { useFormat } from "../../shared/ui";
+import { clock } from "../../shared/timeline";
 type Format = ReturnType<typeof useFormat>;
 type Chapter = { label: string; lines: Moment[] };
 export type Edition = {

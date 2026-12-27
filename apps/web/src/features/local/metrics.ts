@@ -1,3 +1,4 @@
+import { fold } from "../../shared/message";
 import type { Filters, Frequency, Person, Report, Row } from "./engine";
 import { ImportError, type Message } from "./parser";
 
@@ -37,7 +38,7 @@ export function matches(filters: Filters) {
   const { person, kind, weekday: day, hour: clock } = filters;
   const from = filters.from ? Date.parse(filters.from) : -Infinity;
   const before = filters.to ? Date.parse(filters.to) + DAY : Infinity;
-  const query = filters.query?.trim().toLowerCase();
+  const query = fold(filters.query?.trim() ?? "");
   const word = filters.word?.trim().toLowerCase();
   return (row: Message) =>
     row.time >= from &&
@@ -46,7 +47,10 @@ export function matches(filters: Filters) {
     (!kind || row.kind === kind) &&
     (day === undefined || weekday(row.time) === day) &&
     (clock === undefined || hour(row.time) === clock) &&
-    (!query || row.text.toLowerCase().includes(query) || !!row.transcript?.toLowerCase().includes(query)) &&
+    (!query ||
+      fold(row.text).includes(query) ||
+      !!(row.transcript && fold(row.transcript).includes(query)) ||
+      !!row.links?.some((link) => fold(link).includes(query))) &&
     (!word || containsWord(row.text, word)) &&
     (!filters.withWords || filters.withWords.every((w) => containsWord(row.text, w))) &&
     (!filters.emoji || row.text.match(EMOJI)?.includes(filters.emoji) === true);

@@ -1,10 +1,11 @@
-import type { Kind, Row } from "./engine";
+import type { Kind } from "../../shared/message";
+import type { Row } from "./engine";
 
 import { MAX_LOCAL_BYTES, type ExportSource } from "./input";
 export { MAX_LOCAL_BYTES } from "./input";
 
 export class ImportError extends Error {
-  constructor(readonly code: "too_large" | "read" | "json" | "schema" | "empty") {
+  constructor(readonly code: "too_large" | "read" | "json" | "schema" | "empty" | "author_conflict") {
     super(code);
   }
 }
@@ -118,10 +119,21 @@ function reactionCounts(value: unknown): Message["breakdown"] {
   return breakdown;
 }
 
+// An export without media should not erase a linked recording and its transcript.
+// Never reuse either when a new file has replaced the old one.
+function revision(previous: Message, next: Message): Message {
+  if (next.kind !== previous.kind || (next.path && next.path !== previous.path)) return next;
+  if (previous.path && !next.path) next.path = previous.path;
+  if (next.seconds === undefined && previous.seconds !== undefined) next.seconds = previous.seconds;
+  if (!next.transcript && previous.transcript) next.transcript = previous.transcript;
+  return next;
+}
+
 function parseChat(name: string, entries: unknown[]): Chat {
   const names = new Map<string, string>();
   const messages: Message[] = [];
-  const ids = new Set<string>();
+  const positions = new Map<string, number>();
+  const generated: Message[] = [];
   for (let i = 0; i < entries.length; i++) {
     const item = entries[i];
     // Release the raw export as we go, including the duplicate text_entities data.
@@ -137,9 +149,6 @@ function parseChat(name: string, entries: unknown[]): Chat {
     const kind = media(item);
     if (kind === "text" && !text.trim()) continue;
     const originalId = id(item.id);
-    const messageId = originalId || `row:${i}`;
-    if (ids.has(messageId)) continue;
-    ids.add(messageId);
     if (sender || !names.has(person)) names.set(person, sender || person);
     const reply = object(item.reply_to) ? item.reply_to : {};
     const replyId = id(item.reply_to_message_id ?? reply.message_id ?? reply.reply_to_message_id);
@@ -158,9 +167,9 @@ function parseChat(name: string, entries: unknown[]): Chat {
     if (transcript) extra.transcript = transcript;
     if (typeof duration === "number" && Number.isFinite(duration) && duration >= 0 && duration <= 864000)
       extra.seconds = duration;
-    messages.push({
+    const row: Message = {
       ...extra,
-      id: messageId,
+      id: originalId,
       time,
       person,
       text,
@@ -169,7 +178,23 @@ function parseChat(name: string, entries: unknown[]): Chat {
       replyId: replyId || undefined,
       reactions: breakdown?.reduce((sum, part) => sum + part.count, 0) ?? 0,
       starts: false,
-    });
+    };
+    const index = positions.get(originalId);
+    if (index !== undefined) {
+      const previous = messages[index];
+      if (previous.person !== row.person) throw new ImportError("author_conflict");
+      messages[index] = revision(previous, row);
+    } else {
+      if (originalId) positions.set(originalId, messages.length);
+      else generated.push(row);
+      messages.push(row);
+    }
+  }
+  // Assign synthetic IDs only after all explicit IDs are known.
+  let seq = 0;
+  for (const row of generated) {
+    while (positions.has("row:" + seq)) seq++;
+    row.id = "row:" + seq++;
   }
   chronological(messages);
   return { name, names, messages, skipped: entries.length - messages.length };
@@ -184,7 +209,7 @@ function chronological(messages: Message[]) {
 
 // Merge only Telegram identities. A display name is neither unique nor stable.
 // A missing message id is a position in one file, never a cross-file key.
-export function mergeExports(input: Chat[]): Chat[] {
+export function mergeExports(input: Chat[], withinFile = false): Chat[] {
   const groups: Chat[][] = [],
     seen = new Map<string, Chat[]>();
   for (const chat of input) {
@@ -220,17 +245,12 @@ export function mergeExports(input: Chat[]): Chat[] {
         if (old) {
           // Incompatible authors in the same slot can mean unrelated
           // account exports from two people with the same contact.
-          if (old.person !== row.person && !chat.owner) return group;
+          if (old.person !== row.person) {
+            if (withinFile) throw new ImportError("author_conflict");
+            return group;
+          }
           skipped++;
-          if (
-            row.kind === "voice" &&
-            old.kind === "voice" &&
-            row.path === old.path &&
-            old.transcript &&
-            !row.transcript
-          )
-            byId.set(row.id, { ...row, transcript: old.transcript });
-          else byId.set(row.id, row);
+          byId.set(row.id, revision(old, { ...row }));
         } else byId.set(row.id, row);
       }
     }
@@ -273,5 +293,5 @@ export async function readExport(file: ExportSource): Promise<Chat[]> {
   }
   if (entries.length && !result.length) throw new ImportError("schema");
   if (!result.some((chat) => chat.messages.length)) throw new ImportError("empty");
-  return result;
+  return result.length > 1 ? mergeExports(result, true) : result;
 }

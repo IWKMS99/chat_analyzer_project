@@ -1,7 +1,7 @@
-import { useId, useEffect, useRef, type ReactNode } from "react";
+import { useMemo, useId, useEffect, useRef, type ReactNode } from "react";
 import { X, ArrowRight } from "lucide-react";
-import { useI18n } from "../i18n/useI18n";
-import type { Kind } from "./engine";
+import { useI18n } from "../features/i18n/useI18n";
+import type { Kind } from "./message";
 
 export const DAY = 86400000;
 export const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -9,43 +9,59 @@ export const shiftDay = (date: string, by: number) => isoDay(Date.parse(date) + 
 export const dayCount = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1;
 export const pad = (n: number) => String(n).padStart(2, "0");
+const plural = { ru: new Intl.PluralRules("ru"), en: new Intl.PluralRules("en") };
 export function useFormat() {
   const { ru, L, locale } = useI18n();
-  const language = ru ? "ru-RU" : "en-GB";
-  const num = (n: number) => n.toLocaleString(language);
-  const pct = (n: number) =>
-    n.toLocaleString(language, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1 });
-  const date = (v: string | number, year = false) =>
-    new Date(v)
-      .toLocaleDateString(language, {
-        day: "numeric",
-        month: "short",
-        year: year ? "numeric" : undefined,
-        timeZone: "UTC",
-      })
-      .replace(" г.", "")
-      .replace(".", "");
-  const range = (a: string, b: string) =>
-    a === b ? date(a, true) : date(a, a.slice(0, 4) !== b.slice(0, 4)) + " – " + date(b, true);
-  const duration = (s: number | null) =>
-    s === null
-      ? "—"
-      : s >= 3600
-        ? Math.floor(s / 3600) + L(" ч ", "h ") + Math.floor((s / 60) % 60) + L(" мин", "m")
-        : s >= 60
-          ? Math.floor(s / 60) + L(" мин ", "m ") + Math.floor(s % 60) + L(" с", "s")
-          : num(s) + L(" с", "s");
-  const kinds: Record<Kind, string> = {
-    text: L("Текст", "Text"),
-    photo: L("Фото", "Photos"),
-    voice: L("Голосовые", "Voice notes"),
-    video: L("Видео", "Video"),
-    sticker: L("Стикеры", "Stickers"),
-    file: L("Файлы", "Files"),
-    other: L("Другое", "Other"),
-  };
-  const weekdays = L("Пн Вт Ср Чт Пт Сб Вс", "Mon Tue Wed Thu Fri Sat Sun").split(" ");
-  return { num, range, pct, duration, date, kinds, weekdays, L, locale };
+  return useMemo(() => {
+    const language = ru ? "ru-RU" : "en-GB";
+    const num = (n: number) => n.toLocaleString(language);
+    const messageCount = (n: number) => {
+      const form = plural[locale].select(n);
+      const unit = ru
+        ? form === "one"
+          ? "сообщение"
+          : form === "few"
+            ? "сообщения"
+            : "сообщений"
+        : form === "one"
+          ? "message"
+          : "messages";
+      return num(n) + " " + unit;
+    };
+    const pct = (n: number) =>
+      n.toLocaleString(language, { style: "percent", maximumFractionDigits: 1, minimumFractionDigits: 1 });
+    const date = (v: string | number, year = false) =>
+      new Date(v)
+        .toLocaleDateString(language, {
+          day: "numeric",
+          month: "short",
+          year: year ? "numeric" : undefined,
+          timeZone: "UTC",
+        })
+        .replace(" г.", "")
+        .replace(".", "");
+    const range = (a: string, b: string) =>
+      a === b ? date(a, true) : date(a, a.slice(0, 4) !== b.slice(0, 4)) + " – " + date(b, true);
+    const duration = (s: number | null) =>
+      s === null
+        ? "—"
+        : s >= 3600
+          ? Math.floor(s / 3600) + L(" ч ", "h ") + Math.floor((s / 60) % 60) + L(" мин", "m")
+          : s >= 60
+            ? Math.floor(s / 60) + L(" мин ", "m ") + Math.floor(s % 60) + L(" с", "s")
+            : num(s) + L(" с", "s");
+    const kinds: Record<Kind, string> = {
+      text: L("Текст", "Text"),
+      photo: L("Фото", "Photos"),
+      voice: L("Голосовые", "Voice notes"),
+      video: L("Видео", "Video"),
+      sticker: L("Стикеры", "Stickers"),
+      file: L("Файлы", "Files"),
+      other: L("Другое", "Other"),
+    };
+    const weekdays = L("Пн Вт Ср Чт Пт Сб Вс", "Mon Tue Wed Thu Fri Sat Sun").split(" ");
+    return { num, messageCount, range, pct, duration, date, kinds, weekdays, L, locale };
+  }, [ru, L, locale]);
 }
 
 export function Dialog({

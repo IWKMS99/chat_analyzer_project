@@ -1,3 +1,4 @@
+import { fold } from "../../shared/message";
 import type { Message } from "../local/parser";
 import {
   type Source,
@@ -28,7 +29,7 @@ export type Milestone =
   | "reaction"
   | "daily"
   | "last";
-export function calendar({ chat }: Source, _: {}) {
+export function calendar({ chat }: Source, _: Record<string, never>) {
   const days = new Map<
     string,
     { day: string; count: number; first: string; sum: number; top: string; high: number }
@@ -218,6 +219,7 @@ export function highlight({ chat }: Source, { ids }: { ids: string[] }) {
 }
 export function sayings({ chat }: Source, { phrase, author }: { phrase?: string; author?: string }) {
   const exact = phrase?.trim().toLowerCase().slice(0, 128);
+  const search = fold(exact ?? "");
   // Candidate selection is bounded. Recount each selected n-gram exactly on the full export.
   const candidates = new Map<string, number>();
   const limit = 24000;
@@ -285,8 +287,10 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
       if (author && m.person !== author) continue;
       for (const term of pieces(m.text).keys()) {
         if (candidates.size >= limit && !candidates.has(term)) {
-          for (const [k, value] of candidates)
-            value === 1 ? candidates.delete(k) : candidates.set(k, value - 1);
+          for (const [k, value] of candidates) {
+            if (value === 1) candidates.delete(k);
+            else candidates.set(k, value - 1);
+          }
         } else add(candidates, term);
       }
     }
@@ -314,11 +318,15 @@ export function sayings({ chat }: Source, { phrase, author }: { phrase?: string;
   const token = exact?.match(/^[\p{L}\p{N}_-]+$/u);
   for (const row of chat.messages) {
     const fields = exact
-      ? token
-        ? (row.text.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) || []).filter((w) => w === exact)
-        : row.text.toLowerCase().includes(exact)
-          ? [exact]
-          : []
+      ? (
+          token
+            ? fold(row.text)
+                .match(/[\p{L}\p{N}_-]+/gu)
+                ?.includes(search)
+            : fold(row.text).includes(search)
+        )
+        ? [exact]
+        : []
       : pieces(row.text);
     if (fields instanceof Map ? !fields.size : !fields.length) continue;
     const month = monthKey(row.time);

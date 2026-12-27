@@ -31,10 +31,84 @@
   font-size: 13px;
 }
 .vault-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   margin-bottom: 18px;
   color: var(--accent-ink);
   font-weight: 500;
 }
+.vault-notice .icon-button {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  align-self: flex-start;
+}
+.vault-notice:has(.import-summary) {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 12px 12px 12px 18px;
+}
+.import-summary {
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 400;
+}
+.import-totals,
+.import-changes {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  row-gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.import-totals {
+  display: inline-flex;
+  column-gap: 12px;
+  margin-left: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.import-changes {
+  margin-top: 6px;
+}
+.import-summary b,
+.import-summary strong {
+  font-weight: 600;
+}
+@media (max-width: 850px) {
+  .vault-notice:has(.import-summary) {
+    position: relative;
+    padding: 12px 14px;
+  }
+  .import-summary + .icon-button {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+  }
+  .import-summary strong {
+    display: block;
+    padding-right: 40px;
+  }
+  .import-totals {
+    display: flex;
+    margin: 10px 0 4px;
+  }
+  .import-changes {
+    column-gap: 12px;
+  }
+  .vault .heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .vault .heading .actions {
+    flex-wrap: wrap;
+  }
+}
+
 .stored-list > div,
 .model-row {
   display: flex;
@@ -72,9 +146,6 @@
 }
 .vault .date-fields {
   margin-top: 22px;
-}
-.vault .voice-tools h2 {
-  margin-bottom: 12px;
 }
 .vault .stack > .panel h2 {
   margin-bottom: 12px;

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Chat Analyzer",
   "identifier": "app.iwkms99.chatanalyzer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "build": {
     "frontendDist": "../../web/dist-desktop",
     "beforeBuildCommand": "pnpm --filter @chat-analyzer/web build:desktop"

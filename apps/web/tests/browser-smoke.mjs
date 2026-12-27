@@ -8,6 +8,7 @@ try {
   const page = await browser.newPage({
     offline: true,
     locale: "ru-RU",
+    colorScheme: "light",
     viewport: { width: 1440, height: 930 },
   });
   page.setDefaultTimeout(10000);
@@ -42,6 +43,12 @@ try {
   await page.getByRole("alert").waitFor();
   assert.equal(await count(), 4);
   await button("Закрыть").click();
+  await upload(
+    fileURLToPath(new URL("../../../tests/fixtures/import/conflict-within.json", import.meta.url)),
+  );
+  await page.getByRole("alert").filter({ hasText: "разные авторы" }).waitFor();
+  assert.equal(await count(), 4, "a rejected export must not replace the current chat");
+  await button("Закрыть").click();
   await button("Экспорт отчёта").click();
   await page.getByRole("button", { name: /Итоги без/ }).click();
   const event = page.waitForEvent("download");
@@ -51,6 +58,19 @@ try {
   await page.reload();
   await page.locator(".scope small").waitFor();
   assert.equal(await count(), demoCount);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.match(await page.locator(".peak").innerText(), /сообщени/);
+  assert(await page.locator(".report-heading .export span").isVisible());
+  const toggleTheme = async (name) => {
+    await button("Меню").click();
+    await button(name).click();
+    await page.keyboard.press("Escape");
+  };
+  await toggleTheme("Тёмная тема");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await button("Светлая тема").click();
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator(".heat [data-empty=false]").first().click();
   await page.locator(".pick-hour button:enabled").first().click();

@@ -1,0 +1,146 @@
+.lookup {
+  display: flex;
+  gap: 10px;
+}
+.lookup > label {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--ui);
+  min-width: 0;
+  flex: 1;
+  padding: 0 12px;
+  gap: 10px;
+}
+.lookup > label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lookup > label svg {
+  color: var(--muted);
+}
+.lookup > label input[type="search"] {
+  outline: none;
+  padding: 0;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  height: 40px;
+}
+.lookup > select.field {
+  max-width: 26%;
+}
+.phrase-list,
+.slide-list,
+.mode-list,
+.directory,
+.transcript-lines {
+  display: flex;
+  flex-direction: column;
+}
+.phrase-list button,
+.slide-list button,
+.mode-list button {
+  min-height: 45px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: space-between;
+  border-radius: 7px;
+  gap: 16px;
+  padding: 9px 12px;
+  overflow-wrap: anywhere;
+}
+.phrase-list button b,
+.slide-list button b {
+  font-weight: 550;
+}
+.phrase-list button:hover,
+.slide-list button:hover,
+.mode-list button:hover,
+.seek:hover {
+  background: var(--soft);
+}
+.phrase-list [aria-pressed="true"],
+.slide-list button[aria-current],
+.mode-list [aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.phrase-detail h2 {
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+.phrase-detail h3,
+.book-controls h3,
+.monthly-summary h3 {
+  margin-top: 22px;
+  margin-bottom: 12px;
+}
+.origin {
+  width: 100%;
+  border-radius: 8px;
+  margin-top: 20px;
+  background: var(--ground);
+  display: block;
+  text-align: left;
+  padding: 18px 20px;
+}
+.origin:hover {
+  background: var(--accent-soft);
+}
+.origin p {
+  font-size: 18px;
+  padding-block: 9px;
+}
+.origin > span:first-child {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.origin strong {
+  color: var(--ink);
+}
+.phrase-series {
+  height: 94px;
+  margin-top: 10px;
+}
+.series-axis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 7px;
+}
+.series-axis.long {
+  display: flex;
+  justify-content: space-between;
+}
+.phrase-series div {
+  flex: 1;
+  max-width: 80px;
+}
+.adoption button span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phrase-list button b,
+.adoption button b,
+.adoption time,
+.mini-stats > div > b {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.adoption button b {
+  min-width: 44px;
+  text-align: right;
+}
+.adoption {
+  max-height: 294px;
+  overflow: auto;
+}

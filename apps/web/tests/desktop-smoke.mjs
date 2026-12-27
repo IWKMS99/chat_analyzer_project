@@ -144,6 +144,27 @@ try {
   await b("Импорт JSON").click();
   await $(".vault-notice").waitFor();
   assert.match(await $(".vault-notice").innerText(), /Добавлено сообщений\s*·\s*0/);
+  assert.match(await $(".vault-notice").innerText(), /Без изменений\s*·\s*68/);
+  const original = seed[0].messages[0];
+  await writeFile(
+    fixture,
+    JSON.stringify({ ...seed[0], messages: [{ ...original, text: original.text + "!" }] }),
+  );
+  await b("Импорт JSON").click();
+  await $(".vault-notice")
+    .filter({ hasText: /Обновлено\s*·\s*1/ })
+    .waitFor();
+  await writeFile(fixture, JSON.stringify({ ...seed[0], messages: [{ ...original, from_id: "user9000" }] }));
+  await b("Импорт JSON").click();
+  await $(".vault [role=alert]").filter({ hasText: "разные авторы" }).waitFor();
+  await shot("library-conflict");
+  await $(".vault [role=alert] button").click();
+  await writeFile(fixture, JSON.stringify({ personal_information: { user_id: 1 }, chats: { list: seed } }));
+  await b("Импорт JSON").click();
+  await $(".vault-notice")
+    .filter({ hasText: /Обновлено\s*·\s*1/ })
+    .waitFor();
+  assert.match(await $(".vault-notice").innerText(), /Без изменений\s*·\s*67/);
   await b("Сводка").click();
   await $(".vault-summary").waitFor();
   assert.equal(await $(".vault-summary dd").first().innerText(), "68");

@@ -1,17 +1,28 @@
 {
   "name": "chat-analyzer-workspace",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packageManager": "pnpm@10.30.3",
   "scripts": {
     "web:dev": "pnpm --filter @chat-analyzer/web dev",
     "web:build": "pnpm --filter @chat-analyzer/web build",
     "web:smoke": "pnpm --filter @chat-analyzer/web test:smoke",
-    "web:offline": "pnpm --filter @chat-analyzer/web build:offline"
+    "web:offline": "pnpm --filter @chat-analyzer/web build:offline",
+    "web:lint": "eslint --max-warnings 0 apps/web/src apps/web/fixtures apps/web/tests apps/web/vite.config.ts",
+    "web:format": "prettier --write \"apps/web/src/**/*.{css,ts,tsx}\" \"apps/web/tests/**/*.{ts,mjs}\" \"apps/web/fixtures/*.ts\" apps/web/vite.config.ts eslint.config.mjs",
+    "web:format:check": "prettier --check \"apps/web/src/**/*.{css,ts,tsx}\" \"apps/web/tests/**/*.{ts,mjs}\" \"apps/web/fixtures/*.ts\" apps/web/vite.config.ts eslint.config.mjs"
   },
   "pnpm": {
     "overrides": {
       "minimatch": "3.1.4"
     }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
