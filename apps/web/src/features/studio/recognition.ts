@@ -1,6 +1,6 @@
 import { type Source, DAY, allWords, rankings, rankedWord, add, moment, hour, dateKey } from "./shared";
-import { medianSeconds } from "../local/metrics";
-import type { Message } from "../local/parser";
+import { medianSeconds } from "../../shared/statistics";
+import type { Message } from "../../shared/message";
 
 const LAUGHTER = /😂|🤣|😆|😁/; // taste-skill-ignore: Telegram reaction data
 export type Prize =

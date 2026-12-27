@@ -1,5 +1,4 @@
-import type { Kind } from "../../shared/message";
-import type { Row } from "./engine";
+import type { Kind, Chat, Message } from "../../shared/message";
 
 import { MAX_LOCAL_BYTES, type ExportSource } from "./input";
 export { MAX_LOCAL_BYTES } from "./input";
@@ -8,25 +7,6 @@ export class ImportError extends Error {
   constructor(readonly code: "too_large" | "read" | "json" | "schema" | "empty" | "author_conflict") {
     super(code);
   }
-}
-
-export interface Message extends Omit<Row, "reply"> {
-  replyId?: string;
-  breakdown?: { label: string; count: number }[];
-  starts: boolean;
-  links?: string[];
-  path?: string;
-  generatedId?: boolean;
-}
-
-export interface Chat {
-  name: string;
-  names: Map<string, string>;
-  messages: Message[];
-  skipped: number;
-  owner?: string;
-  identity?: string;
-  mode?: string;
 }
 
 type Dict = Record<string, unknown>;

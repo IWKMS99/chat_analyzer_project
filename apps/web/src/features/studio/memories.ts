@@ -1,5 +1,5 @@
 import { fold } from "../../shared/message";
-import type { Message } from "../local/parser";
+import type { Message } from "../../shared/message";
 import {
   type Source,
   DAY,
@@ -15,7 +15,7 @@ import {
   monthKey,
   wordsOf,
 } from "./shared";
-import { STOP_WORDS, URL } from "../local/metrics";
+import { STOP_WORDS, URL } from "../../shared/statistics";
 
 export type Milestone =
   | "first"

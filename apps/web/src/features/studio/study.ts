@@ -1,4 +1,4 @@
-import type { Chat } from "../local/parser";
+import type { Chat } from "../../shared/message";
 import { excerpt } from "./shared";
 import { account, findAcross, voiceNotes } from "./account";
 import { duet, connections, compareChats } from "./dialogue";

@@ -31,6 +31,23 @@ export default ts.config(
     },
   },
   {
+    files: ["apps/web/src/features/studio/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/local/**"],
+              allowTypeImports: true,
+              message: "Import common runtime data and statistics from shared.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["apps/web/src/features/library/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [

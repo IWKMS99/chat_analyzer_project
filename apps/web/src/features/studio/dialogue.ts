@@ -1,4 +1,4 @@
-import { medianSeconds } from "../local/metrics";
+import { medianSeconds } from "../../shared/statistics";
 import {
   type Source,
   type Dates,

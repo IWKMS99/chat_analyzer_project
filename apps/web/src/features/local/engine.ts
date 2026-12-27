@@ -1,13 +1,13 @@
 import type { ExportSource } from "./input";
-import type { Kind } from "../../shared/message";
+import type { Kind, Chat, Message, Row } from "../../shared/message";
 import { runStudy, type StudyRequest, type StudyResult } from "../studio/study";
 import { buildReport, matches } from "./metrics";
-import { type Chat, type Message, ImportError, readExport, mergeExports, MAX_LOCAL_BYTES } from "./parser";
+import { ImportError, readExport, mergeExports, MAX_LOCAL_BYTES } from "./parser";
 
 export { MAX_LOCAL_BYTES } from "./parser";
 export const MAX_PAGE_SIZE = 500;
 
-export type { Kind } from "../../shared/message";
+export type { Kind, Row } from "../../shared/message";
 
 export interface Person {
   id: string;
@@ -32,18 +32,6 @@ export interface Filters {
   word?: string;
   withWords?: string[];
   emoji?: string;
-}
-
-export interface Row {
-  id: string;
-  person: string;
-  time: number;
-  text: string;
-  kind: Kind;
-  reactions: number;
-  reply?: string;
-  seconds?: number;
-  transcript?: string;
 }
 
 export interface ChatInfo {

@@ -1,5 +1,5 @@
-import type { Chat, Message } from "../local/parser";
-import { WORD, URL, STOP_WORDS, top } from "../local/metrics";
+import type { Chat, Message } from "../../shared/message";
+import { WORD, URL, STOP_WORDS, top } from "../../shared/statistics";
 import type { Kind } from "../../shared/message";
 export { cut, monthEntries } from "../../shared/archive";
 

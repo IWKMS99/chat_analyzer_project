@@ -1,7 +1,7 @@
 import { fold } from "../../shared/message";
 import type { Source } from "./shared";
 import { seeded, wordsOf, add, rankings, dateKey } from "./shared";
-import type { Message } from "../local/parser";
+import type { Message } from "../../shared/message";
 
 export const modes = ["author", "finish", "date", "next", "truth", "reaction", "style", "origin"] as const;
 export type Mode = (typeof modes)[number];

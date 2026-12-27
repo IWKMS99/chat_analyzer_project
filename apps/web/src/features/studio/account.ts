@@ -12,8 +12,8 @@ import {
   moment,
   span,
 } from "./shared";
-import type { Message } from "../local/parser";
-import { top, URL as URLS, STOP_WORDS } from "../local/metrics";
+import type { Message } from "../../shared/message";
+import { top, URL as URLS, STOP_WORDS } from "../../shared/statistics";
 import { fold, type Kind } from "../../shared/message";
 
 function domainsOf(row: Message) {
