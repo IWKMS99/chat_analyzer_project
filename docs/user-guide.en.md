@@ -25,6 +25,10 @@ Choose **Open chat** or drop your JSON on the local dashboard. On mobile, use th
 
 **Close file** returns to the demo. Reloading the page or replacing the file also clears the current archive from the app. The original file and any downloaded reports stay on your device. The app remembers language and theme preferences.
 
+For a repeated message ID in the same chat, the latest version by the same author wins. Conflicting authors in separate files keep those conversations separate. A conflict within one file stops the import and leaves your previous report available.
+
+Local text search includes links and transcripts and treats е and ё alike.
+
 ## Follow a question back to the messages
 
 | Question | Where to look |

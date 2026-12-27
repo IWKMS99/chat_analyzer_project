@@ -41,7 +41,10 @@ Manual equivalent:
 
 ```bash
 .venv/bin/ruff check .
+.venv/bin/ruff format --check .
 .venv/bin/pytest -q
+corepack pnpm web:lint
+corepack pnpm web:format:check
 corepack pnpm --filter @chat-analyzer/web build
 corepack pnpm --filter @chat-analyzer/web test:smoke
 corepack pnpm --filter @chat-analyzer/web build:offline
