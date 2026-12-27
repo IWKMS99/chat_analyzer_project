@@ -20,7 +20,7 @@ For a portable Windows copy, unzip the complete folder in a writable location. L
 
 1. Export a chat or an account from Telegram Desktop as JSON. Include photos and voice notes if you plan to use them. Check Telegram's export size limit for attachments.
 2. Open **Library**. Set a password of at least 10 characters. Keep a copy in a safe place. A forgotten password cannot be recovered.
-3. Choose `result.json`. Keep the media folders in the export directory. The library stores references to the files and needs the originals to display or play them.
+3. Click **Choose file** in an empty library or **Import JSON** if it already contains chats. Select `result.json`. Keep the media folders in the export directory. The library stores references to the files and needs the originals to display or play them.
 4. Click a chat name for its summary or **Open** for a detailed report. Select several chats to analyze together. With no selection, **Summary** covers all stored conversations.
 5. Large files are imported incrementally. Search and summaries work across the database. For interactive reports, pick a month on the chart or enter dates. Selected messages must fit within 128 MiB of JSON.
 
