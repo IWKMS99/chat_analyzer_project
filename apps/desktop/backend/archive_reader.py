@@ -128,12 +128,20 @@ def unpack(row: dict, index: int) -> tuple | None:
         author = "UnknownUser"
     if stamp is None or not author:
         return
-    text = row.get("text", row.get("text_entities"))
-    links = []
+    text = row.get("text")
+    if text is None:
+        text = row.get("text_entities")
+    links = {}
+    for parts in (text, row.get("text_entities")):
+        if isinstance(parts, list):
+            for part in parts:
+                if isinstance(part, dict) and (href := string(part.get("href"))):
+                    links[href] = None
+    if isinstance(row.get("links"), list):
+        for href in row["links"]:
+            if string(href):
+                links[string(href)] = None
     if isinstance(text, list):
-        for part in text:
-            if isinstance(part, dict) and string(part.get("href")):
-                links.append(string(part["href"]))
         text = "".join(
             part
             if isinstance(part, str)
@@ -161,7 +169,7 @@ def unpack(row: dict, index: int) -> tuple | None:
         "reactions": row.get("reactions"),
         "reply_to_message_id": target or None,
         "duration_seconds": duration,
-        "links": links or None,
+        "links": list(links) or None,
     }
     return (
         mid,

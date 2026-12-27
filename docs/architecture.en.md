@@ -20,13 +20,21 @@ replies to another person when the target is present. The keyword list uses loca
 
 The studio views in `features/studio` use message references for calendars, phrase histories, pair statistics, reply edges, stories, quizzes and books. File input and detailed views share a 128 MiB budget per selection.
 
+The workspace shell in `features/app` coordinates navigation and dialogs. `shared` holds reusable filters, timeline rendering, types and text normalization. Imports from feature folders into shared code are blocked by ESLint. Browser and desktop import tests share the JSON examples in `tests/fixtures/import`.
+
 ## Desktop library
 
 The desktop build uses `features/library`. Rust manages a packaged child process over standard input and output. The library needs no HTTP listener. It streams JSON into SQLCipher and stores message IDs for incremental imports. Attachments remain external. Overview counts and text search can run on the whole library. A detailed report loads a bounded selection into the web workspace.
 
+The typed bridge in `features/library/bridge.ts` maps each command to its request and response. In the Python engine, `archive_reader.py` parses records, `library_import.py` stages and merges chats in one transaction and `search_index.py` manages FTS5. Imports check chat, owner and message author before replacing stored content. A failed merge rolls back all chats in the file.
+
+The index version is stored in SQLite's `user_version`. On first unlock of an older library, the engine replaces the FTS table and triggers in a transaction, indexing normalized text, transcripts and links in bounded batches. Source messages keep their original spelling. A cancelled migration is retried at the next unlock.
+
 FTS5 supports text retrieval. Optional multilingual E5 uses a quantized ONNX model with 256-token truncation and normalized 384-dimensional embeddings stored as float16. Whisper transcribes local media with timestamps. Both run on the user's machine. Downloads require an explicit action and are checked against a pinned manifest. See [native build and protocol tests](build-desktop.en.md).
 
 ## Server analysis
+
+The dashboard registry in `services/dashboard/charts.py` builds chart specifications from the field mappings in `chart_rules.py`. If required columns are absent, the table remains available without a chart.
 
 1. The user explicitly selects server analysis and submits one chat or a message array.
 2. FastAPI validates the upload, creates a SQLite job and queues it for the Python worker.

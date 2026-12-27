@@ -1,0 +1,69 @@
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+@media print {
+  :root,
+  :root[data-theme="dark"] {
+    --ink: #111;
+    --ground: #fff;
+    --surface: #fff;
+    --muted: #414141;
+    --rule: #ddd;
+    --soft: #eee;
+    --accent: #075fac;
+    --accent-soft: #eaf4ff;
+    --accent-ink: #17407b;
+    color-scheme: light;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sidebar,
+  .topbar,
+  .filter-actions,
+  .go,
+  .pager,
+  .finder,
+  .tags .reset,
+  .popup,
+  .alert {
+    display: none !important;
+  }
+  .only-print {
+    display: block;
+  }
+  .heading {
+    display: block;
+  }
+  .workbench {
+    margin-left: 0;
+  }
+  .canvas {
+    padding: 0;
+  }
+  .board {
+    display: block;
+  }
+  .panel,
+  .results article {
+    break-inside: avoid;
+    margin-bottom: 14px;
+  }
+  .panel:has(.results, .people-table) {
+    break-inside: auto;
+  }
+  .compact-authors {
+    display: none;
+  }
+  .table-scroll {
+    display: block;
+    overflow: visible;
+  }
+  .people-table {
+    font-size: 11px;
+    white-space: normal;
+  }
+}

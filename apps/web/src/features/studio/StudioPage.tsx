@@ -4,7 +4,9 @@ import { CalendarView, PhraseView } from "./MemoryViews";
 import { Recap } from "./Recap";
 import { Book } from "./Book";
 import { Games } from "./Games";
-import { Account, Across, Rooms, Voice } from "./ArchiveViews";
+import { Account, Rooms } from "./ArchiveViews";
+import { Across } from "./ArchiveSearch";
+import { Voice } from "./VoiceNotes";
 import { StudioHeading } from "./session";
 
 export function StudioPage({ page }: { page: Page }) {

@@ -22,7 +22,11 @@ class AnomalyAggregator(BaseAggregator):
 
     def result(self) -> Dict[str, pd.DataFrame | Dict[str, float | int | str]]:
         if not self.daily_counts:
-            return {"daily": pd.DataFrame(), "anomalies": pd.DataFrame(), "metrics": {"mode": self.mode, "threshold": self.threshold}}
+            return {
+                "daily": pd.DataFrame(),
+                "anomalies": pd.DataFrame(),
+                "metrics": {"mode": self.mode, "threshold": self.threshold},
+            }
 
         daily = pd.Series(self.daily_counts).sort_index().astype(float)
         daily.index = pd.to_datetime(daily.index)

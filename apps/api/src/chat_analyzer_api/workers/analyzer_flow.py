@@ -50,9 +50,13 @@ def localize_chunk(chunk: pd.DataFrame, timezone_name: str) -> pd.DataFrame:
 def _serialize_activity(payload: dict[str, pd.DataFrame]) -> dict[str, list[dict]]:
     return {
         "hourly": dataframe_to_records(payload.get("hourly", pd.DataFrame()), include_index=True, index_name="hour"),
-        "weekday": dataframe_to_records(payload.get("weekday", pd.DataFrame()), include_index=True, index_name="day_of_week"),
+        "weekday": dataframe_to_records(
+            payload.get("weekday", pd.DataFrame()), include_index=True, index_name="day_of_week"
+        ),
         "monthly": dataframe_to_records(payload.get("monthly", pd.DataFrame()), include_index=True, index_name="month"),
-        "periods": dataframe_to_records(payload.get("periods", pd.DataFrame()), include_index=True, index_name="period"),
+        "periods": dataframe_to_records(
+            payload.get("periods", pd.DataFrame()), include_index=True, index_name="period"
+        ),
     }
 
 
@@ -70,16 +74,19 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
     anomaly = AnomalyAggregator()
     social = SocialAggregator()
 
-    module_warnings: dict[str, list[str]] = {name: [] for name in [
-        "activity",
-        "temporal",
-        "user",
-        "message",
-        "dialog",
-        "nlp",
-        "anomaly",
-        "social",
-    ]}
+    module_warnings: dict[str, list[str]] = {
+        name: []
+        for name in [
+            "activity",
+            "temporal",
+            "user",
+            "message",
+            "dialog",
+            "nlp",
+            "anomaly",
+            "social",
+        ]
+    }
     if tz_warning:
         module_warnings["summary"] = [tz_warning]
 
@@ -181,14 +188,24 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
                 "avg_response_min": float(temporal_payload.get("avg_response_min", 0.0)),
                 "response_df": dataframe_to_records(temporal_payload.get("response_df", pd.DataFrame())),
                 "interval_df": dataframe_to_records(temporal_payload.get("interval_df", pd.DataFrame())),
-                "daily_df": dataframe_to_records(temporal_payload.get("daily_df", pd.DataFrame()), include_index=True, index_name="date_only"),
+                "daily_df": dataframe_to_records(
+                    temporal_payload.get("daily_df", pd.DataFrame()), include_index=True, index_name="date_only"
+                ),
             },
             "warnings": module_warnings["temporal"],
         },
         "user": {
             "data": {
-                "message_counts": dataframe_to_records(user_payload.get("message_counts", pd.Series(dtype=int)).to_frame(name="count"), include_index=True, index_name="from"),
-                "avg_length": dataframe_to_records(user_payload.get("avg_length", pd.Series(dtype=float)).to_frame(name="avg_text_length"), include_index=True, index_name="from"),
+                "message_counts": dataframe_to_records(
+                    user_payload.get("message_counts", pd.Series(dtype=int)).to_frame(name="count"),
+                    include_index=True,
+                    index_name="from",
+                ),
+                "avg_length": dataframe_to_records(
+                    user_payload.get("avg_length", pd.Series(dtype=float)).to_frame(name="avg_text_length"),
+                    include_index=True,
+                    index_name="from",
+                ),
                 "chains": dataframe_to_records(user_payload.get("chains", pd.DataFrame())),
                 "daily_by_user": dataframe_to_records(user_payload.get("daily_by_user", pd.DataFrame())),
             },
@@ -218,8 +235,12 @@ def analyze_chat_file(file_path: str, timezone_name: str, progress_hook: Progres
         },
         "anomaly": {
             "data": {
-                "daily": dataframe_to_records(anomaly_payload.get("daily", pd.DataFrame()), include_index=True, index_name="date_only"),
-                "anomalies": dataframe_to_records(anomaly_payload.get("anomalies", pd.DataFrame()), include_index=True, index_name="date_only"),
+                "daily": dataframe_to_records(
+                    anomaly_payload.get("daily", pd.DataFrame()), include_index=True, index_name="date_only"
+                ),
+                "anomalies": dataframe_to_records(
+                    anomaly_payload.get("anomalies", pd.DataFrame()), include_index=True, index_name="date_only"
+                ),
                 "metrics": anomaly_payload.get("metrics", {}),
             },
             "warnings": module_warnings["anomaly"],

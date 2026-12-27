@@ -1,8 +1,8 @@
 import notices from "../../notices.txt?raw";
 import { useRef, useState } from "react";
-import { Check, FileUp, ShieldCheck } from "lucide-react";
+import { Check, FolderOpen, ShieldCheck } from "lucide-react";
 import type { Selection } from "./useArchive";
-import { Dialog, useFormat } from "./ui";
+import { Dialog, useFormat } from "../../shared/ui";
 import { desktop, offline } from "../app/hooks/useUrlState";
 
 function Steps() {
@@ -106,7 +106,7 @@ export function ArchiveDialog({
       />
       {picker && info ? (
         <button className="btn" disabled={loading} onClick={() => fileInput.current?.click()}>
-          <FileUp />
+          <FolderOpen />
           {selection.demo
             ? L("Открыть свой JSON", "Open your JSON")
             : L("Открыть другой файл", "Open another file")}
@@ -130,7 +130,7 @@ export function ArchiveDialog({
               if (f) open(f, undefined, Array.from(e.dataTransfer.files).slice(1));
             }}
           >
-            <FileUp size={28} />
+            <FolderOpen size={28} />
             <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
             <span>
               {L("Один или несколько JSON, всего до 128 МиБ", "One or more JSON files, 128 MiB total")}

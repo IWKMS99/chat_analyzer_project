@@ -20,15 +20,23 @@ For a portable Windows copy, unzip the complete folder in a writable location. L
 
 1. Export a chat or an account from Telegram Desktop as JSON. Include photos and voice notes if you plan to use them. Check Telegram's export size limit for attachments.
 2. Open **Library**. Set a password of at least 10 characters. Keep a copy in a safe place. A forgotten password cannot be recovered.
-3. Choose `result.json`. Keep the media folders in the export directory. The library stores references to the files and needs the originals to display or play them.
+3. Click **Choose file** in an empty library or **Import JSON** if it already contains chats. Select `result.json`. Keep the media folders in the export directory. The library stores references to the files and needs the originals to display or play them.
 4. Click a chat name for its summary or **Open** for a detailed report. Select several chats to analyze together. With no selection, **Summary** covers all stored conversations.
 5. Large files are imported incrementally. Search and summaries work across the database. For interactive reports, pick a month on the chart or enter dates. Selected messages must fit within 128 MiB of JSON.
 
-Import a later export to merge updates by chat and message ID. Messages missing from the newer file remain in the library. Check the result if the input lacks stable identifiers. **Merge export** on a chat summary lets you choose the destination explicitly. For a separate account, lock the current library and choose **New library**. Each library has its own password, messages and index. Model files are shared.
+### Updating a library
+
+Before updating from 0.2.0, close the app and [back up the library](#backups-and-privacy). Keep your original exports and the portable app's `data` folder. The first unlock rebuilds the text index once. This can take several minutes for a large archive. An interrupted upgrade restarts on the next unlock.
+
+The import summary counts added, updated, unchanged and skipped messages separately. A later copy of a message with the same ID and author replaces the earlier copy. Messages missing from a newer export remain in the library. If one ID in the same chat has conflicting authors, the entire import rolls back. Check the account and chat. Recovering messages already overwritten in 0.2.0 requires an original export or a backup.
+
+If a saved conversation lacks an ID, open its summary and choose **Merge export**. Check that the file belongs to the same conversation. The library remembers the chat ID from the new file and uses it on subsequent imports.
+
+For a separate account, lock the current library and choose **New library**. Each library has its own password, messages and index. Model files are shared.
 
 ## Find a conversation
 
-Text search is available immediately. Go to **Search**, type a few words and narrow the results by chat, author, dates or message type. Click a result to read nearby messages.
+Text search works without a model. It treats е and ё alike and includes links and transcripts, including emoji. Go to **Search**, type a few words and narrow the results by chat, author, dates or message type. Click a result to read nearby messages.
 
 If you remember the topic but not the wording, install Multilingual E5 under **Models**. Turn on **Semantic search** and update the index. Ask a question like “Where did we agree to have dinner?” Results are ranked excerpts from your archive. Check the author, date and surrounding text. Indexing uses the CPU. You can start with one chat. Update the index after imports, edits and new transcripts.
 

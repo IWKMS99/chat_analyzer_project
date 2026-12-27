@@ -4,7 +4,7 @@ import { ArrowRight, ArrowDown, ArrowUp, Search, Heart, ChevronDown, X } from "l
 import { useSearch, type Archive } from "./useArchive";
 import type { Filters, Info, Report, Row, Kind, Person } from "./engine";
 import type { Drill } from "./Charts";
-import { Avatar, Panel, Go, Empty, Pager, useFormat, pad } from "./ui";
+import { Avatar, Panel, Go, Empty, Pager, useFormat, pad } from "../../shared/ui";
 
 interface Shared {
   info: Info;

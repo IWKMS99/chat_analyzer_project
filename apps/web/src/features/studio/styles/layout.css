@@ -1,0 +1,256 @@
+/* At 1440: 232 sidebar + 2×28 gutters + 1152 canvas. Within it the columns share 1132 + 20 gap.
+   The same reading rail wraps above forms and maps when either column would be narrower than 330. */
+.nav-gap {
+  height: 26px;
+}
+nav hr {
+  border: 0;
+  background: var(--rule);
+  height: 1px;
+  margin: 14px 12px;
+}
+.mobile-nav .nav-gap {
+  height: 10px;
+}
+.mobile-nav nav hr {
+  margin-block: 7px;
+}
+.heading:has(+ .subnav) {
+  margin-bottom: 12px;
+}
+.subnav {
+  margin-bottom: var(--gap);
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: 100%;
+  border-bottom: 1px solid var(--rule);
+  flex-wrap: wrap;
+}
+.subnav button {
+  display: block;
+  position: relative;
+  font-weight: 500;
+  padding: 8px 0 12px;
+  color: var(--muted);
+  min-height: 40px;
+}
+.subnav button:hover {
+  color: var(--ink);
+}
+.subnav button[aria-current] {
+  color: var(--accent-ink);
+}
+.subnav [aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+.field,
+.month-picker,
+.partner select,
+textarea {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 11px;
+  border: 1px solid var(--ui);
+  border-radius: 7px;
+  background: var(--surface);
+  text-overflow: ellipsis;
+}
+select.field {
+  padding-right: 6px;
+  max-width: min(260px, 100%);
+}
+.panel-head select.field {
+  max-width: 55%;
+  font-size: 13px;
+}
+.field:focus-visible,
+.toc summary:focus-visible,
+.check-row input:focus-visible,
+.explain summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.form-label,
+.book-controls > label,
+.game-fields label {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+input[type="range"],
+progress {
+  accent-color: var(--accent);
+  min-width: 0;
+  width: 100%;
+}
+input[type="range"] {
+  height: 30px;
+}
+.full-progress {
+  height: 6px;
+  background: var(--rule);
+  width: 100%;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.full-progress::-webkit-progress-bar {
+  background: var(--rule);
+}
+.full-progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.check-row,
+.file-pick,
+.account-filter,
+.player-controls,
+.sheet-controls,
+.dual-legend,
+.line-actions,
+.metric-caption,
+.date-ends,
+.line-heading,
+.cover-colors,
+.game-actions,
+.recap-actions,
+.book-files,
+.partner,
+.duo-picker,
+.round > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-filter,
+.file-pick,
+.game-actions,
+.recap-actions,
+.book-files {
+  flex-wrap: wrap;
+}
+.check-row {
+  cursor: pointer;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+.below {
+  margin-top: var(--gap);
+}
+.error-text,
+.btn.danger {
+  color: var(--danger);
+}
+.mini-stats > div,
+.adoption button,
+.directory button,
+.events > button:not(.go),
+.score-row,
+.topic-line,
+.metric-caption,
+.date-ends,
+.game-actions,
+.recap-actions,
+.round > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mini-stats > div,
+.adoption button,
+.directory button,
+.events > button:not(.go),
+.score-row {
+  min-height: 44px;
+  padding-block: 9px;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--rule);
+}
+.mini-stats > div:first-child,
+.directory button:first-child {
+  border: 0;
+}
+.mini-stats > div span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.explain {
+  margin-top: 16px;
+}
+.explain summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.explain summary:hover {
+  color: var(--accent-ink);
+}
+.explain p,
+.under,
+.topic-line {
+  line-height: 1.55;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.under b {
+  color: var(--ink);
+}
+.account-stats {
+  margin: 0;
+}
+.account-filter {
+  gap: 12px 20px;
+}
+.account-filter label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.duo-layout,
+.archive-grid,
+.game-layout,
+.network-layout,
+.recollection,
+.phrase-grid,
+.voice-layout,
+.book-layout,
+.recap-layout {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.duo-layout,
+.archive-grid,
+.game-layout {
+  align-items: stretch;
+}
+.duo-layout > *,
+.archive-grid > *,
+.game-layout > *,
+.network-layout > *,
+.recollection > *,
+.phrase-grid > *,
+.voice-layout > *,
+.book-layout > *,
+.recap-layout > * {
+  min-width: 0;
+}

@@ -59,7 +59,7 @@ export function useLibraryGuard(onLock: () => void) {
       if (expired() || pending || last >= touched || Date.now() - last < 60000) return;
       pending = true;
       last = Date.now();
-      const unlocked = await request<boolean>({ op: "active" }).catch(() => false);
+      const unlocked = await request({ op: "active" }).catch(() => false);
       pending = false;
       if (!disposed && !unlocked) void lock();
     }, 5000);

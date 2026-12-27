@@ -13,6 +13,7 @@ from chat_analyzer_api.storage.file_storage import FileStorage
 
 from apps.api.tests.helpers import build_repo
 
+
 class FakeRunner:
     def __init__(self, repo, storage: FileStorage):
         self.repo = repo
@@ -33,7 +34,15 @@ class FakeRunner:
                 "end": "2026-01-01T00:00:00+00:00",
                 "timezone": row["timezone"],
             },
-            "tabs": [{"id": "overview", "title": "Overview", "order": 0, "layout": "masonry", "default_open_sections": ["highlights"]}],
+            "tabs": [
+                {
+                    "id": "overview",
+                    "title": "Overview",
+                    "order": 0,
+                    "layout": "masonry",
+                    "default_open_sections": ["highlights"],
+                }
+            ],
             "widgets": [
                 {
                     "id": "kpi_messages",
@@ -72,7 +81,9 @@ class FakeRunnerNoop:
         return
 
 
-def _build_test_client(tmp_path: Path, max_upload_bytes: int = 1024 * 1024, complete_immediately: bool = True) -> TestClient:
+def _build_test_client(
+    tmp_path: Path, max_upload_bytes: int = 1024 * 1024, complete_immediately: bool = True
+) -> TestClient:
     settings = Settings(
         app_name="test",
         app_version="0.1.0",
@@ -104,7 +115,13 @@ def test_analysis_lifecycle_success(tmp_path: Path):
     response = client.post(
         "/api/analyses",
         data={"timezone": "UTC"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     assert response.status_code == 202
     analysis_id = response.json()["analysis_id"]
@@ -124,7 +141,13 @@ def test_list_analyses_returns_created_item(tmp_path: Path):
     created = client.post(
         "/api/analyses",
         data={"timezone": "UTC"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     analysis_id = created.json()["analysis_id"]
 
@@ -148,7 +171,13 @@ def test_dashboard_conflict_when_not_done(tmp_path: Path):
     created = client.post(
         "/api/analyses",
         data={"timezone": "UTC"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     analysis_id = created.json()["analysis_id"]
 
@@ -161,7 +190,13 @@ def test_delete_analysis_removes_record(tmp_path: Path):
     created = client.post(
         "/api/analyses",
         data={"timezone": "UTC"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     analysis_id = created.json()["analysis_id"]
 
@@ -190,7 +225,13 @@ def test_timezone_invalid_name_falls_back_to_utc(tmp_path: Path):
     created = client.post(
         "/api/analyses",
         data={"timezone": "RU/Moscow"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     analysis_id = created.json()["analysis_id"]
     row = client.app.dependency_overrides[get_repo]().get_analysis(analysis_id)
@@ -203,7 +244,13 @@ def test_timezone_rejects_forbidden_characters(tmp_path: Path):
     response = client.post(
         "/api/analyses",
         data={"timezone": "UTC\x00BAD"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     assert response.status_code == 422
     assert not list((tmp_path / "storage").rglob("*.json"))
@@ -214,7 +261,13 @@ def test_dashboard_returns_500_for_corrupted_payload(tmp_path: Path):
     created = client.post(
         "/api/analyses",
         data={"timezone": "UTC"},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     analysis_id = created.json()["analysis_id"]
     row = client.app.dependency_overrides[get_repo]().get_analysis(analysis_id)
@@ -230,7 +283,13 @@ def test_timezone_too_long_is_rejected(tmp_path: Path):
     response = client.post(
         "/api/analyses",
         data={"timezone": "A" * 129},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     assert response.status_code == 422
 
@@ -240,7 +299,13 @@ def test_empty_timezone_falls_back_to_utc(tmp_path: Path):
     created = client.post(
         "/api/analyses",
         data={"timezone": ""},
-        files={"file": ("result.json", b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}', "application/json")},
+        files={
+            "file": (
+                "result.json",
+                b'{"messages": [{"type":"message","id":1,"date":"2026-01-01T00:00:00","from":"A","text":"hi"}]}',
+                "application/json",
+            )
+        },
     )
     analysis_id = created.json()["analysis_id"]
     row = client.app.dependency_overrides[get_repo]().get_analysis(analysis_id)

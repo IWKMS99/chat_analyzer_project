@@ -1,6 +1,6 @@
 [package]
 name = "chat-analyzer"
-version = "0.2.0"
+version = "0.2.1"
 description = "Private Telegram analytics and memories"
 authors = ["Chat Analyzer contributors"]
 edition = "2021"

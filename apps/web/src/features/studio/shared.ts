@@ -1,6 +1,7 @@
-import type { Chat, Message } from "../local/parser";
-import { WORD, URL, STOP_WORDS, top } from "../local/metrics";
-import type { Kind } from "../local/engine";
+import type { Chat, Message } from "../../shared/message";
+import { WORD, URL, STOP_WORDS, top } from "../../shared/statistics";
+import type { Kind } from "../../shared/message";
+export { cut, monthEntries } from "../../shared/archive";
 
 export type Source = { chats: Chat[]; index: number; chat: Chat };
 export type Moment = {
@@ -41,8 +42,9 @@ export function moment(chat: Chat, m: Message): Moment {
   const { id, time, person, text, kind, reactions, seconds, path, transcript } = m;
   return { id, time, person, name: nameOf(chat, person), text, kind, reactions, seconds, path, transcript };
 }
-export const cut = (text: string, size = 116) =>
-  text.length > size ? text.slice(0, size - 1).trimEnd() + "…" : text;
+export function smallText(m: Moment, kinds: Record<Kind, string>) {
+  return m.text.trim() || m.transcript || kinds[m.kind];
+}
 export function span(chat: Chat, range: Dates) {
   if (!range.from && !range.to) return chat.messages;
   const a = range.from ? Date.parse(range.from) : -Infinity,
@@ -91,21 +93,4 @@ export function best<T>(list: T[], value: (item: T) => number) {
   let hit: T | undefined;
   for (const x of list) if (!hit || value(x) > value(hit)) hit = x;
   return hit;
-}
-
-// An inactive month occupies the same amount of space as an active one.
-// Preserve sparse data for malformed date ranges spanning centuries.
-export function monthEntries<T>(items: Map<string, T>, empty: (month: string) => T): Array<[string, T]> {
-  const ordered = [...items.entries()].sort(([a], [b]) => a.localeCompare(b));
-  if (ordered.length < 2) return ordered;
-  const ordinal = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
-  const start = ordinal(ordered[0][0]),
-    end = ordinal(ordered[ordered.length - 1][0]);
-  if (end - start > 600 || end < start || !Number.isFinite(end - start)) return ordered;
-  const out: Array<[string, T]> = [];
-  for (let i = start; i <= end; i++) {
-    const key = String(Math.floor(i / 12)).padStart(4, "0") + "-" + String(101 + (i % 12)).slice(1);
-    out.push([key, items.get(key) ?? empty(key)]);
-  }
-  return out;
 }

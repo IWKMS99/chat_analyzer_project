@@ -25,7 +25,6 @@ class SocialAggregator(BaseAggregator):
         reactions_col = "reaction_counts" if "reaction_counts" in ordered else "reactions"
         columns = ["from", "is_edited", reactions_col, "date"]
         for sender, edited, reactions, dt in ordered[columns].itertuples(index=False, name=None):
-
             if self.prev_date is not None and dt < self.prev_date:
                 self.out_of_order_count += 1
                 if self.out_of_order_count <= 3 or self.out_of_order_count % 1000 == 0:
@@ -39,13 +38,17 @@ class SocialAggregator(BaseAggregator):
 
             if isinstance(reactions, (list, dict)) and reactions:
                 self.reaction_counts.update(reactions)
-                self.reactions_received[sender] += sum(reactions.values()) if isinstance(reactions, dict) else len(reactions)
+                self.reactions_received[sender] += (
+                    sum(reactions.values()) if isinstance(reactions, dict) else len(reactions)
+                )
 
             self.prev_sender = sender
             self.prev_date = dt
 
     def result(self) -> Dict[str, pd.DataFrame]:
-        reaction_rows = [{"from": user, "reactions_count": int(count)} for user, count in self.reactions_received.items()]
+        reaction_rows = [
+            {"from": user, "reactions_count": int(count)} for user, count in self.reactions_received.items()
+        ]
         reaction_df = (
             pd.DataFrame(reaction_rows).sort_values("reactions_count", ascending=False)
             if reaction_rows

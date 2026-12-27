@@ -77,7 +77,9 @@ def build_dashboard_payload(analysis_id: str, analysis_result: dict[str, Any]) -
 
             chart_definition = None
             if (module_name, key) not in _TABLE_ONLY_DATASETS:
-                chart_definition = build_chart_definition(module_name=module_name, key=key, dataset_name=dataset_name, rows=rows)
+                chart_definition = build_chart_definition(
+                    module_name=module_name, key=key, dataset_name=dataset_name, rows=rows
+                )
             if chart_definition is not None:
                 widgets.append(
                     {
@@ -130,7 +132,9 @@ def build_dashboard_payload(analysis_id: str, analysis_result: dict[str, Any]) -
         "analysis_id": analysis_id,
         "summary": summary if isinstance(summary, dict) else {},
         "tabs": sorted(tabs, key=lambda item: item["order"]),
-        "widgets": sorted(widgets, key=lambda item: (item.get("tab_id", ""), item.get("priority", 100), item.get("id", ""))),
+        "widgets": sorted(
+            widgets, key=lambda item: (item.get("tab_id", ""), item.get("priority", 100), item.get("id", ""))
+        ),
         "datasets": datasets,
         "dataset_meta": dataset_meta,
         "metadata": output_metadata,

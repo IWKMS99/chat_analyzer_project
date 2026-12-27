@@ -1,4 +1,4 @@
-import { dayCount, shiftDay, isoDay } from "./ui";
+import { dayCount, shiftDay, isoDay } from "../../shared/ui";
 import type { Report } from "./engine";
 
 export type Bucket = "day" | "week" | "month" | "year";

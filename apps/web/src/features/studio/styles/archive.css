@@ -1,0 +1,118 @@
+.directory button span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.race {
+  position: relative;
+  margin-top: 16px;
+}
+.racer {
+  position: absolute;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(85px, 32%) minmax(0, 1fr) 58px;
+  gap: 8px;
+  height: 40px;
+  align-items: center;
+  transition: transform 0.5s;
+}
+.racer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.racer b {
+  text-align: right;
+}
+.racer i {
+  display: block;
+  height: 17px;
+  min-width: 2px;
+  background: var(--h3);
+  border-radius: 3px;
+  transition: width 0.5s;
+}
+.racer:first-child i {
+  background: var(--chart);
+}
+.account-bars {
+  height: 138px;
+  gap: 3px;
+}
+.account-bars > span {
+  flex: 1 1 0;
+}
+.small-hours {
+  height: 80px;
+  gap: 3px;
+}
+.search-intro {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 30px;
+}
+.search-intro p {
+  max-width: 66ch;
+  margin-bottom: 8px;
+}
+.hit {
+  display: block;
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.hit:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+.hit:last-child {
+  padding-bottom: 4px;
+}
+.hit header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+.hit small {
+  display: block;
+}
+.voice-line {
+  padding-block: 10px;
+  border-top: 1px solid var(--rule);
+}
+.voice-line > button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  min-height: 30px;
+}
+.voice-line b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.voice-line p:empty {
+  display: none;
+}
+.voice-line p {
+  margin-top: 6px;
+}
+.topic {
+  padding: 6px 9px;
+  background: var(--soft);
+  font-size: 13px;
+  border-radius: 6px;
+  margin: 3px;
+}
+.topic:hover {
+  background: var(--accent-soft);
+}

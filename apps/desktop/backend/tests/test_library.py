@@ -44,7 +44,7 @@ def chats(tmp_path):
 
 def test_update_stream_search_and_lock(app, chats):
     lib = app.library
-    assert lib.ingest(chats) == {"read": 6, "skipped": 1, "chats": 2, "added": 4}
+    assert lib.ingest(chats) == {"read": 6, "skipped": 2, "chats": 2, "added": 4, "unchanged": 0, "updated": 0}
     assert lib.ingest(chats)["added"] == 0
     records = {c["name"]: c for c in lib.chats()}
     chat = records["Семья"]["id"]

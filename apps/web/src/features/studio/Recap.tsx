@@ -13,8 +13,10 @@ import {
   FileCode,
   ShieldCheck,
 } from "lucide-react";
-import { useFormat, Dialog, Empty } from "../local/ui";
-import { StudioHeading, Loading, useStudy, useStudio } from "./session";
+import { useFormat, Dialog, Empty } from "../../shared/ui";
+import { useStudio, useStudy } from "./studioContext";
+import { Loading } from "./Transcript";
+import { StudioHeading } from "./session";
 import {
   drawSlide,
   formatAward,
@@ -91,7 +93,7 @@ function Player({
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", pause);
     };
-  }, [at, slides, period, playing]);
+  }, [at, slides, period, playing, active, setAt]);
   useEffect(() => {
     if (!full) return;
     const key = (e: KeyboardEvent) => {
@@ -299,14 +301,14 @@ function ExportStory({
 
 export function Recap({ awards }: { awards: boolean }) {
   const fmt = useFormat(),
-    { L, locale, range } = fmt;
+    { L, range } = fmt;
   const { selection, inspect } = useStudio();
   const [year, choose] = useState(0),
     [personal, show] = useState(false),
     [current, at] = useState(0),
     [popup, setPopup] = useState<"full" | "save">();
   const data = useStudy("recognition", { year });
-  const labels = prizeNames(fmt);
+  const labels = useMemo(() => prizeNames(fmt), [fmt]);
   const slides: Slide[] = useMemo(
     () =>
       !data
@@ -326,7 +328,7 @@ export function Recap({ awards }: { awards: boolean }) {
               detail: labels[a.key][1],
             }))
           : storyPages(data, fmt, personal),
-    [awards, data, personal, locale],
+    [awards, data, personal, L, fmt, labels],
   );
   const page = awards ? "awards" : "recap";
   if (!data)

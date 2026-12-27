@@ -1,6 +1,6 @@
 import { SlidersHorizontal } from "lucide-react";
-import { useFormat } from "../local/ui";
-import type { Kind } from "../local/engine";
+import { useFormat } from "./ui";
+import type { Kind } from "./message";
 
 export type SearchOptions = { author: string; kind: Kind | ""; from: string; to: string };
 export const emptySearch: SearchOptions = { author: "", kind: "", from: "", to: "" };

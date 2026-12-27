@@ -22,16 +22,54 @@ _CYRILLIC_RE = re.compile(r"[а-яА-ЯёЁ]")
 _NEGATIONS = {"не", "нет", "not", "no", "never"}
 
 RU_POSITIVE = {
-    "круто", "класс", "отлично", "хорошо", "хороший", "люблю", "супер", "рад", "счастлив", "спасибо", "красиво",
+    "круто",
+    "класс",
+    "отлично",
+    "хорошо",
+    "хороший",
+    "люблю",
+    "супер",
+    "рад",
+    "счастлив",
+    "спасибо",
+    "красиво",
 }
 RU_NEGATIVE = {
-    "плохо", "плохой", "ужас", "ненавижу", "токс", "злюсь", "грустно", "печально", "бесит", "отстой", "мерзко",
+    "плохо",
+    "плохой",
+    "ужас",
+    "ненавижу",
+    "токс",
+    "злюсь",
+    "грустно",
+    "печально",
+    "бесит",
+    "отстой",
+    "мерзко",
 }
 EN_POSITIVE = {
-    "good", "great", "awesome", "love", "nice", "happy", "thanks", "excellent", "amazing", "beautiful",
+    "good",
+    "great",
+    "awesome",
+    "love",
+    "nice",
+    "happy",
+    "thanks",
+    "excellent",
+    "amazing",
+    "beautiful",
 }
 EN_NEGATIVE = {
-    "bad", "awful", "hate", "toxic", "angry", "sad", "terrible", "annoying", "worst", "ugly",
+    "bad",
+    "awful",
+    "hate",
+    "toxic",
+    "angry",
+    "sad",
+    "terrible",
+    "annoying",
+    "worst",
+    "ugly",
 }
 
 

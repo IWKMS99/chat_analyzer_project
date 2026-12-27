@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, type PropsWithChildren } from "react";
+import { createContext, useContext, useCallback, useEffect, type PropsWithChildren } from "react";
 import type { Locale } from "./model";
 interface Settings {
   locale: Locale;
@@ -13,7 +13,8 @@ export function I18nProvider({ locale, setLocale, children }: PropsWithChildren<
 }
 export function useI18n() {
   const ctx = useContext(Context);
+  const ru = ctx?.locale === "ru";
+  const L = useCallback((russian: string, english: string) => (ru ? russian : english), [ru]);
   if (!ctx) throw Error("Missing language context");
-  const ru = ctx.locale === "ru";
-  return { ...ctx, ru, L: (russian: string, english: string) => (ru ? russian : english) };
+  return { ...ctx, ru, L };
 }

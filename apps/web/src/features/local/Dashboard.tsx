@@ -15,7 +15,7 @@ import { saveCsv, saveFile } from "../../download";
 import type { Page } from "../app/hooks/useUrlState";
 import { type Archive, type Selection } from "./useArchive";
 import type { Filters, Report, Info } from "./engine";
-import { Dialog, shiftDay, dayCount, pad, useFormat, Avatar, Empty } from "./ui";
+import { Dialog, shiftDay, dayCount, pad, useFormat, Avatar, Empty } from "../../shared/ui";
 import { Heatmap, Timeline, Rhythm, type Drill } from "./Charts";
 import { Content, Leaders, People, Messages, Summary, WordList } from "./Details";
 import { ShareCard } from "./ShareCard";
@@ -286,7 +286,7 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
   const shared = { info, drill };
   return (
     <>
-      <div className="heading">
+      <div className="heading report-heading">
         <h1>{overview ? L("Обзор чата", "Chat overview") : title}</h1>
         <p className="only-print">
           {info.chats[info.index].name} · {range(from, to)} {author?.name}
@@ -306,6 +306,7 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
             className="btn export"
             disabled={!r?.total}
             aria-label={L("Экспорт отчёта", "Export report")}
+            title={L("Экспорт отчёта", "Export report")}
             onClick={() => show("export")}
           >
             <Download />

@@ -48,7 +48,15 @@ def test_fallback_refuses_invalid_identity_chart():
     ("module_name", "key", "rows", "x_field", "y_field", "chart_kind", "semantic_kind"),
     [
         ("user", "message_counts", [{"from": "Alice", "count": 4}], "from", "count", "bar", "categorical_breakdown"),
-        ("user", "avg_length", [{"from": "Alice", "avg_text_length": 18.5}], "from", "avg_text_length", "bar", "categorical_breakdown"),
+        (
+            "user",
+            "avg_length",
+            [{"from": "Alice", "avg_text_length": 18.5}],
+            "from",
+            "avg_text_length",
+            "bar",
+            "categorical_breakdown",
+        ),
         (
             "user",
             "chains",
@@ -133,3 +141,46 @@ def test_registry_uses_explicit_semantic_builders_for_known_datasets(
     assert chart.chart_config["x"] == x_field
     assert chart.chart_config["y"] == y_field
     assert chart.chart_config["kind"] == chart_kind
+
+
+def test_activity_definitions_are_independent_and_keep_the_series_order():
+    rows = [{"hour": 1, "Bob": 5, "Alice": 7}]
+    chart = build_chart_definition("activity", "hourly", "test", rows)
+    assert chart.spec["transform"] == [{"fold": ["Bob", "Alice"], "as": ["series", "value"]}]
+    assert chart.spec["encoding"]["tooltip"] == [{"field": name} for name in ("hour", "series", "value")]
+    chart.spec["encoding"]["x"]["sort"].clear()
+    another = build_chart_definition("activity", "hourly", "test", rows)
+    assert another.spec["encoding"]["x"]["sort"] == list(range(24))
+
+
+def test_sparse_metrics_follow_declared_order_without_missing_columns():
+    rows = [{"from": "Alice", "max_chain": 4}, {"from": "Bob", "avg_chain": 1.5}]
+    chart = build_chart_definition("user", "chains", "test", rows)
+    assert chart.spec["transform"] == [{"fold": ["avg_chain", "max_chain"], "as": ["series", "value"]}]
+
+
+def test_legacy_reaction_count_does_not_change_the_next_chart():
+    for column in ("count", "reactions_count", "count"):
+        rows = [{"from": "Alice", column: 8}]
+        chart = build_chart_definition("social", "reactions_received", "test", rows)
+        assert chart.chart_config["y"] == column
+        assert chart.semantic_kind == "categorical_breakdown"
+
+
+@pytest.mark.parametrize(
+    "module,key,rows",
+    [
+        ("activity", "hourly", [{"hour": 2}]),
+        ("message", "lengths", [{"from": "Alice"}]),
+        ("temporal", "daily_df", [{"count": 8}]),
+    ],
+)
+def test_incomplete_dataset_does_not_fabricate_axes(module, key, rows):
+    assert build_chart_definition(module, key, "test", rows) is None
+
+
+def test_known_dataset_with_unexpected_shape_falls_back_to_existing_columns():
+    chart = build_chart_definition("user", "chains", "test", [{"label": "Monday", "total": 4}])
+    assert chart.semantic_kind == "fallback"
+    assert chart.chart_config["x"] == "label"
+    assert chart.chart_config["y"] == "total"

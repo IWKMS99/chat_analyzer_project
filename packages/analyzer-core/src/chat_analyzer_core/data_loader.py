@@ -224,7 +224,9 @@ def _iter_messages(file_path: str) -> Iterator[Dict[str, Any]]:
 
     if ijson is None:
         if file_size > fallback_limit:
-            raise DataLoadError("Библиотека ijson не установлена. Fallback через json.load() отключен для больших файлов.")
+            raise DataLoadError(
+                "Библиотека ijson не установлена. Fallback через json.load() отключен для больших файлов."
+            )
         logger.warning("ijson недоступен, используется fallback через json.load() для небольшого файла.")
         yield from _iter_messages_fallback(file_path)
         return
@@ -251,7 +253,9 @@ def _normalize_message_record(message: Dict[str, Any], local_tz: tzinfo = timezo
     if message.get("type") != "message":
         return None
 
-    is_deleted = bool(message.get("is_deleted") or message.get("deleted") or message.get("media_type") == "deleted_message")
+    is_deleted = bool(
+        message.get("is_deleted") or message.get("deleted") or message.get("media_type") == "deleted_message"
+    )
     author = message.get("from") or message.get("author")
     if not author and not message.get("from_id") and not is_deleted:
         return None
@@ -288,7 +292,9 @@ def _normalize_message_record(message: Dict[str, Any], local_tz: tzinfo = timezo
     )
 
 
-def iter_chat_messages(file_path: str, normalize: bool = True, *, timezone_name: str = "UTC") -> Iterator[MessageRecord | Dict[str, Any]]:
+def iter_chat_messages(
+    file_path: str, normalize: bool = True, *, timezone_name: str = "UTC"
+) -> Iterator[MessageRecord | Dict[str, Any]]:
     """Итерирует сообщения чата в потоковом режиме."""
     local_tz = ZoneInfo(timezone_name)
     for message in _iter_messages(file_path):
@@ -375,7 +381,9 @@ def iter_chat_chunks(file_path: str, chunk_size: int = 50_000, *, timezone_name:
         yield _rows_to_dataframe(rows)
 
 
-def iter_chat_chunks_from_fileobj(file_obj: BinaryIO, chunk_size: int = 50_000, suffix: str = ".json") -> Iterator[pd.DataFrame]:
+def iter_chat_chunks_from_fileobj(
+    file_obj: BinaryIO, chunk_size: int = 50_000, suffix: str = ".json"
+) -> Iterator[pd.DataFrame]:
     """
     Итерирует чанки DataFrame из file-like объекта через временный файл.
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Archive } from "./useArchive";
 import type { Filters, Report } from "./engine";
-import { Panel, Empty, dayCount, shiftDay, useFormat } from "./ui";
+import { Panel, Empty, dayCount, shiftDay, useFormat } from "../../shared/ui";
 
 export function Compare({
   filters,

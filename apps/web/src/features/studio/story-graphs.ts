@@ -43,7 +43,10 @@ export function graph(ctx: CanvasRenderingContext2D, slide: Graph, ink: string, 
     ctx.lineWidth = 5;
     ctx.lineJoin = "round";
     ctx.beginPath();
-    for (const [i, p] of pts.entries()) i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y);
+    for (const [i, p] of pts.entries()) {
+      if (i) ctx.lineTo(p.x, p.y);
+      else ctx.moveTo(p.x, p.y);
+    }
     ctx.stroke();
     const peak = pts[values.indexOf(max)];
     ctx.beginPath();

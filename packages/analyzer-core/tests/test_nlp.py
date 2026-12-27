@@ -3,7 +3,9 @@ from chat_analyzer_core.engine.nlp_processor import extract_emojis_from_text, pr
 
 
 def test_spacy_processing_returns_lemmas_or_tokens():
-    result = process_texts_spacy(["Я делал и она делала, будем делать.", "This is very good and awesome"], batch_size=8, n_process=1)
+    result = process_texts_spacy(
+        ["Я делал и она делала, будем делать.", "This is very good and awesome"], batch_size=8, n_process=1
+    )
     assert len(result.tokens_per_text) == 2
     assert any(token.startswith("дел") for token in result.tokens_per_text[0]) or result.tokens_per_text[0]
 

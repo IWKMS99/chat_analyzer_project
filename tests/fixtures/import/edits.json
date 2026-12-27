@@ -1,0 +1,55 @@
+{
+  "id": 412,
+  "type": "personal_chat",
+  "name": "Weekend",
+  "messages": [
+    {
+      "id": 1,
+      "type": "message",
+      "from_id": "user1",
+      "from": "Max",
+      "date": "2025-01-01T12:00:00",
+      "text": "alpha"
+    },
+    {
+      "id": 1,
+      "type": "message",
+      "from_id": "user1",
+      "from": "Max",
+      "date": "2025-01-01T12:00:00",
+      "text": "edited"
+    },
+    {
+      "id": 1,
+      "type": "message",
+      "from_id": "user1",
+      "from": "Max",
+      "date": "2025-01-01T12:00:00",
+      "text": "edited"
+    },
+    {
+      "id": 2,
+      "type": "message",
+      "from_id": "user1",
+      "from": "Max",
+      "date": "2025-01-02T12:00:00",
+      "text": [
+        {
+          "type": "text_link",
+          "text": "ёлка",
+          "href": "https://example.test/trip"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "message",
+      "from_id": "user2",
+      "from": "Anna",
+      "date": "2025-01-03T12:00:00",
+      "text": "",
+      "media_type": "voice_message",
+      "transcription": "words 🎉"
+    }
+  ]
+}

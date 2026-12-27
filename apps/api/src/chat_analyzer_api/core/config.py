@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", enable_decoding=False)
 
     app_name: str = "chat-analyzer-api"
-    app_version: str = "0.2.0"
+    app_version: str = "0.2.1"
     debug: bool = False
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:8080"])
 
@@ -43,7 +43,13 @@ class Settings(BaseSettings):
             return False
         return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
-    @field_validator("max_upload_bytes", "task_ttl_seconds", "cleanup_interval_seconds", "rate_limit_requests", "rate_limit_window_seconds")
+    @field_validator(
+        "max_upload_bytes",
+        "task_ttl_seconds",
+        "cleanup_interval_seconds",
+        "rate_limit_requests",
+        "rate_limit_window_seconds",
+    )
     @classmethod
     def _validate_positive_ints(cls, value: int) -> int:
         return max(1, value)

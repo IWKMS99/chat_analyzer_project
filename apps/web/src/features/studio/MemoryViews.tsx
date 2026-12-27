@@ -1,9 +1,11 @@
 import { useMemo, useState, useEffect } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Dices, Search } from "lucide-react";
-import { useFormat, isoDay, DAY, Empty, Panel, Pager, pad } from "../local/ui";
+import { useFormat, isoDay, DAY, Empty, Panel, Pager, pad } from "../../shared/ui";
 import type { Milestone } from "./memories";
-import { MonthAxis, Loading, monthName, useStudio, useStudy, Transcript, smallText } from "./session";
-import { cut, monthEntries } from "./shared";
+import { useStudio, useStudy } from "./studioContext";
+import { Loading, Transcript } from "./Transcript";
+import { MonthAxis, monthName } from "../../shared/timeline";
+import { smallText, cut, monthEntries } from "./shared";
 
 export function CalendarView() {
   const { L, num, date, locale, weekdays } = useFormat(),

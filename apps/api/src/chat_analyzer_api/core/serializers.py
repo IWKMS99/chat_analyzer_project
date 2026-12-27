@@ -27,7 +27,9 @@ def _normalize(value: Any) -> Any:
     return value
 
 
-def dataframe_to_records(df: pd.DataFrame, include_index: bool = False, index_name: str | None = None) -> list[dict[str, Any]]:
+def dataframe_to_records(
+    df: pd.DataFrame, include_index: bool = False, index_name: str | None = None
+) -> list[dict[str, Any]]:
     if df is None or df.empty:
         return []
 

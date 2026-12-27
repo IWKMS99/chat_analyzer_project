@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { ChevronDown, ArrowUpRight } from "lucide-react";
-import { Dialog, Panel, Go, dayCount, pad, useFormat } from "./ui";
+import { Dialog, Panel, Go, dayCount, pad, useFormat } from "../../shared/ui";
 import { type Bucket, defaultBucket, timeline, ticks } from "./series";
 import type { Report, Filters } from "./engine";
 
@@ -16,7 +16,7 @@ export function Timeline({
   to: string;
   drill: Drill;
 }) {
-  const { num, date, L, range, locale } = useFormat();
+  const { num, messageCount, date, L, range, locale } = useFormat();
   const [interval, change] = useState<Bucket>(() => defaultBucket(from, to));
   const count = dayCount(from, to);
   const options: Record<Bucket, string> = {
@@ -247,13 +247,15 @@ export function Timeline({
       </div>
       <button className="peak" onClick={() => readBucket(data.indexOf(peak))}>
         <ArrowUpRight />
-        {L("Пик", "Peak")} ·{" "}
-        {hourly
-          ? pad(data.indexOf(peak)) + ":00"
-          : peak.from === peak.to
-            ? date(peak.from)
-            : range(peak.from, peak.to)}{" "}
-        <b>{num(peak.count)}</b>
+        <span>
+          {L("Пик", "Peak")} ·{" "}
+          {hourly
+            ? pad(data.indexOf(peak)) + ":00"
+            : peak.from === peak.to
+              ? date(peak.from)
+              : range(peak.from, peak.to)}
+        </span>
+        <b>{messageCount(peak.count)}</b>
       </button>
     </Panel>
   );

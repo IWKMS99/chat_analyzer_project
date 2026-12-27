@@ -7,6 +7,20 @@ and this project adheres to Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
+### Fixed
+
+- Reject conflicting message authors without changing the stored library. Keep the latest edit by the same author and remember a chat ID assigned through an explicit merge.
+- Match е and ё and include transcripts, symbols and links in local search. Upgrade the desktop text index on first unlock.
+- Keep the previous browser report available after a failed import and separate incompatible exports opened together.
+
+### Changed
+
+- Show added, updated, unchanged and skipped messages separately. Label mobile export and show the number of messages alongside the peak date.
+- Split the library, book, archive and workspace UI into smaller modules, type the desktop protocol and simplify the server chart registry.
+- Check shared import fixtures, formatting, linting and module boundaries in CI.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

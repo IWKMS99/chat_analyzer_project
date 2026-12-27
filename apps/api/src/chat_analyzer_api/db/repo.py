@@ -46,7 +46,9 @@ class AnalysisRepository:
     def __init__(self, connection_factory: Callable[[], sqlite3.Connection]):
         self._connection_factory = connection_factory
 
-    def create_analysis(self, analysis_id: str, timezone_name: str, upload_path: str, ttl_seconds: int) -> dict[str, Any]:
+    def create_analysis(
+        self, analysis_id: str, timezone_name: str, upload_path: str, ttl_seconds: int
+    ) -> dict[str, Any]:
         created_at = utcnow()
         expires_at = created_at + timedelta(seconds=ttl_seconds)
         payload = {
@@ -170,9 +172,7 @@ class AnalysisRepository:
             rows = conn.execute("SELECT * FROM analyses WHERE expires_at <= ?", (compare,)).fetchall()
         return [self._row_to_dict(row) for row in rows]
 
-    def delete_analysis(
-        self, analysis_id: str, *, remove_artifact: Callable[[str | None], None] | None = None
-    ) -> bool:
+    def delete_analysis(self, analysis_id: str, *, remove_artifact: Callable[[str | None], None] | None = None) -> bool:
         """Block concurrent result registration and retain the row on cleanup failure."""
         with closing(self._connection_factory()) as conn, conn:
             conn.execute("BEGIN IMMEDIATE")

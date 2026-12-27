@@ -3,12 +3,13 @@ name: Desktop
 on:
   workflow_dispatch:
   push:
-    branches: ["master", "codex/chat-analyzer-studio"]
+    branches: ["master", "codex/**"]
     paths:
       - "apps/desktop/**"
       - "apps/web/**"
       - ".github/workflows/desktop.yml"
       - "pnpm-lock.yaml"
+      - "tests/fixtures/import/**"
 
 permissions:
   contents: read
@@ -78,6 +79,8 @@ jobs:
             apps/desktop/src-tauri/target/release/.fingerprint
             apps/desktop/src-tauri/target/release/build
           key: desktop-${{ matrix.name }}-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
       - name: Collect native dependency licences
         run: python apps/desktop/backend/notices.py --rust
       - name: Build application

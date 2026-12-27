@@ -1,24 +1,12 @@
+import { fold, type Message } from "../../shared/message";
 import type { Filters, Frequency, Person, Report, Row } from "./engine";
-import { ImportError, type Message } from "./parser";
+import { STOP_WORDS, WORD, URL, top, medianSeconds } from "../../shared/statistics";
+import { ImportError } from "./parser";
 
 const DAY = 86_400_000;
 const weekday = (time: number) => (((Math.floor(time / DAY) + 3) % 7) + 7) % 7;
 const hour = (time: number) => ((Math.floor(time / 3_600_000) % 24) + 24) % 24;
 
-// Word totals include short/function words. The ranking excludes common
-// Russian and English function words and long identifiers. Never split links
-// into spurious terms like "https", "com" or a URL's query parameters.
-export const STOP_WORDS = new Set(
-  (
-    "и а но или что чтобы как так тут это этот эта эти его её ее их нас мне меня тебе тебя " +
-    "уже для тоже есть если вот ещё еще про при быть было был была где когда там кто чего " +
-    "кто-то просто тогда все всё они мы вы он она без над под вам нам чем из по на не " +
-    "the and for are you that with this from not have was but they your can will our " +
-    "there about just what when how who would were has had him her into out it's i'm"
-  ).split(" "),
-);
-export const WORD = /\p{L}[\p{L}\p{M}\p{Nd}]*(?:[-'’]\p{L}[\p{L}\p{M}\p{Nd}]*)*/gu;
-export const URL = /(?:https?:\/\/|www\.|t\.me\/)\S+/giu;
 // Emoji sequences can span several code points (flags, keycaps, skin tones,
 // family groups, etc.). Count one complete sequence per occurrence.
 export const EMOJI =
@@ -37,7 +25,7 @@ export function matches(filters: Filters) {
   const { person, kind, weekday: day, hour: clock } = filters;
   const from = filters.from ? Date.parse(filters.from) : -Infinity;
   const before = filters.to ? Date.parse(filters.to) + DAY : Infinity;
-  const query = filters.query?.trim().toLowerCase();
+  const query = fold(filters.query?.trim() ?? "");
   const word = filters.word?.trim().toLowerCase();
   return (row: Message) =>
     row.time >= from &&
@@ -46,31 +34,13 @@ export function matches(filters: Filters) {
     (!kind || row.kind === kind) &&
     (day === undefined || weekday(row.time) === day) &&
     (clock === undefined || hour(row.time) === clock) &&
-    (!query || row.text.toLowerCase().includes(query) || !!row.transcript?.toLowerCase().includes(query)) &&
+    (!query ||
+      fold(row.text).includes(query) ||
+      !!(row.transcript && fold(row.transcript).includes(query)) ||
+      !!row.links?.some((link) => fold(link).includes(query))) &&
     (!word || containsWord(row.text, word)) &&
     (!filters.withWords || filters.withWords.every((w) => containsWord(row.text, w))) &&
     (!filters.emoji || row.text.match(EMOJI)?.includes(filters.emoji) === true);
-}
-
-export function medianSeconds(values: number[]) {
-  if (!values.length) return null;
-  values.sort((a, b) => a - b);
-  const left = Math.floor((values.length - 1) / 2);
-  const right = Math.floor(values.length / 2);
-  return (values[left] + values[right]) / 2000;
-}
-
-// Keep only the head of long rankings, preserving source order for ties.
-export function top<T extends { count: number }>(items: Iterable<T>, size: number): T[] {
-  const leaders: T[] = [];
-  for (const item of items) {
-    if (leaders.length === size && item.count <= leaders[size - 1].count) continue;
-    let pos = leaders.length;
-    while (pos > 0 && leaders[pos - 1].count < item.count) pos--;
-    leaders.splice(pos, 0, item);
-    if (leaders.length > size) leaders.pop();
-  }
-  return leaders;
 }
 
 function* frequencies(counts: Map<string, number>): Iterable<Frequency> {

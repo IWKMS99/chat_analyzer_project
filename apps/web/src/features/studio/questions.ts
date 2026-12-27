@@ -1,6 +1,7 @@
+import { fold } from "../../shared/message";
 import type { Source } from "./shared";
 import { seeded, wordsOf, add, rankings, dateKey } from "./shared";
-import type { Message } from "../local/parser";
+import type { Message } from "../../shared/message";
 
 export const modes = ["author", "finish", "date", "next", "truth", "reaction", "style", "origin"] as const;
 export type Mode = (typeof modes)[number];
@@ -41,8 +42,8 @@ export function questions({ chat }: Source, options: QuizOptions) {
     return subset;
   }
   function normal(s: string) {
-    const text = s.normalize("NFKC").toLowerCase().replace(/ё/g, "е").trim();
-    return /[^\S ]|  /.test(text) ? text.replace(/\s+/g, " ") : text;
+    const text = fold(s.normalize("NFKC")).trim();
+    return /[^\S ]| {2}/.test(text) ? text.replace(/\s+/g, " ") : text;
   }
   const banned = options.exclude.map(normal).filter(Boolean);
   const muted = new Set(options.muted);

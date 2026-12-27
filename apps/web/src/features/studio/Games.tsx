@@ -1,8 +1,9 @@
-import { useEffect, useState, useRef } from "react";
+import { useMemo, useCallback, useEffect, useState, useRef } from "react";
 import { Play, ArrowRight, Check, X, RotateCcw, Trophy, ShieldCheck, Eye, RefreshCw } from "lucide-react";
-import { useFormat, Empty, Panel, Dialog } from "../local/ui";
+import { useFormat, Empty, Panel, Dialog } from "../../shared/ui";
 import { modes, type Mode, type QuizOptions, type Riddle } from "./questions";
-import { useStudio, useStudy, Loading } from "./session";
+import { useStudio, useStudy } from "./studioContext";
+import { Loading } from "./Transcript";
 
 function useGameNames() {
   const { L, date } = useFormat();
@@ -49,11 +50,15 @@ export function Games() {
     settings || { mode: "mix", rounds: 0, exclude: [], hideLinks: true, muted: [], seed: 0 },
     !!settings,
   );
-  const players = Array.from(
-    { length: playerCount },
-    (_, i) =>
-      host.split(",")[i]?.trim().slice(0, 24) ||
-      (playerCount === 1 ? L("Вы", "You") : L("Игрок ", "Player ") + (i + 1)),
+  const players = useMemo(
+    () =>
+      Array.from(
+        { length: playerCount },
+        (_, i) =>
+          host.split(",")[i]?.trim().slice(0, 24) ||
+          (playerCount === 1 ? L("Вы", "You") : L("Игрок ", "Player ") + (i + 1)),
+      ),
+    [playerCount, host, L],
   );
   const build = (quick = false) => {
     set({
@@ -70,21 +75,21 @@ export function Games() {
     disable([]);
     show(quick ? "quick" : "preview");
   };
-  const filtered = (result?.deck || []).filter((_, i) => !omit.includes(i));
+  const filtered = useMemo(() => (result?.deck || []).filter((_, i) => !omit.includes(i)), [result, omit]);
   const usable = Math.floor(filtered.length / players.length) * players.length;
-  const begin = () => {
+  const begin = useCallback(() => {
     start({
       deck: filtered.slice(0, usable),
       players: players.map((name) => ({ name, points: 0, streak: 0, best: 0, right: 0, played: 0 })),
     });
     show("play");
-  };
+  }, [filtered, usable, players]);
   useEffect(() => {
     if (screen === "quick" && result) {
       if (usable > 0) begin();
       else show("preview");
     }
-  }, [screen, result]);
+  }, [screen, result, usable, begin]);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [screen, settings?.seed]);
@@ -343,26 +348,29 @@ function RoundBoard({
     player = scores[user],
     r = deck[i];
   const settled = useRef(false);
-  function guess(n: number) {
-    if (settled.current || !r || !ready || paused || exit) return;
-    settled.current = true;
-    const win = n === r.correct;
-    choose(n);
-    score((list) =>
-      list.map((p, j) => {
-        if (j !== user) return p;
-        const streak = win ? p.streak + 1 : 0;
-        return {
-          ...p,
-          played: p.played + 1,
-          right: p.right + (win ? 1 : 0),
-          streak,
-          best: Math.max(p.best, streak),
-          points: p.points + (win ? 100 + Math.min(50, (streak - 1) * 10) : 0),
-        };
-      }),
-    );
-  }
+  const guess = useCallback(
+    (n: number) => {
+      if (settled.current || !r || !ready || paused || exit) return;
+      settled.current = true;
+      const win = n === r.correct;
+      choose(n);
+      score((list) =>
+        list.map((p, j) => {
+          if (j !== user) return p;
+          const streak = win ? p.streak + 1 : 0;
+          return {
+            ...p,
+            played: p.played + 1,
+            right: p.right + (win ? 1 : 0),
+            streak,
+            best: Math.max(p.best, streak),
+            points: p.points + (win ? 100 + Math.min(50, (streak - 1) * 10) : 0),
+          };
+        }),
+      );
+    },
+    [r, ready, paused, exit, user],
+  );
   useEffect(() => {
     if (!r || !seconds || !ready || paused || exit || chosen !== undefined) return;
     if (time <= 0) {
@@ -371,7 +379,7 @@ function RoundBoard({
     }
     const t = setTimeout(() => setTime((n) => n - 1), 1000);
     return () => clearTimeout(t);
-  }, [time, paused, exit, i, ready, chosen]);
+  }, [time, paused, exit, r, ready, chosen, seconds, guess]);
   useEffect(() => {
     const hide = () => {
       if (document.hidden && r && chosen === undefined) pause(true);

@@ -1,7 +1,7 @@
 """create analyses table
 
 Revision ID: 0001_create_analyses_table
-Revises: 
+Revises:
 Create Date: 2026-03-03
 """
 
