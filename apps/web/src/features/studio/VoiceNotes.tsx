@@ -9,7 +9,7 @@ import { desktop } from "../app/hooks/useUrlState";
 
 export function Voice() {
   const { L, num, duration, date } = useFormat();
-  const { selection, inspect, go, attachments } = useStudio();
+  const { selection, inspect, go } = useStudio();
   const [author, pick] = useState<string>(""),
     [query, search] = useState(""),
     [offset, skip] = useState(0);
@@ -61,7 +61,7 @@ export function Voice() {
       ) : (
         <div className="voice-layout">
           <div className="stack">
-            <Panel title={L("Голосовые", "Voice notes")}>
+            <Panel title={L("Длительность и текст", "Duration & text")}>
               <div className="mini-stats">
                 <div>
                   <span>{L("Записи", "Notes")}</span>
@@ -89,30 +89,17 @@ export function Voice() {
                 </button>
               )}
             </Panel>
-            <Panel title={L("Записи и текст", "Audio & transcripts")}>
-              <Attach />
-              {!!attachments.size && (
-                <p className="note">
-                  {L(
-                    "Доступны записи, для которых в JSON есть путь к файлу.",
-                    "Only recordings referenced in JSON are available.",
-                  )}
-                </p>
-              )}
-              {desktop ? (
-                <button className="go" onClick={() => go("library")}>
-                  {L("Расшифровать в библиотеке", "Transcribe in library")}
-                  <ArrowRight size={15} />
-                </button>
-              ) : (
-                <p className="note">
-                  {L(
-                    "В настольном приложении Whisper может расшифровать файлы из папки voice_messages.",
-                    "Whisper in the desktop app can transcribe the voice_messages folder.",
-                  )}
-                </p>
-              )}
-            </Panel>
+            {(!selection.demo || desktop) && (
+              <div className="voice-actions">
+                {!selection.demo && <Attach compact />}
+                {desktop && (
+                  <button className="go" onClick={() => go("library")}>
+                    {L("Расшифровать в библиотеке", "Transcribe in library")}
+                    <ArrowRight size={15} />
+                  </button>
+                )}
+              </div>
+            )}
             {info.topics.length > 0 && (
               <Panel title={L("Частые слова", "Top spoken words")}>
                 {info.topics.map((t) => (

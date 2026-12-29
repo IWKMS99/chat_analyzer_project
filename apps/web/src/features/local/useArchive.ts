@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import WorkerFactory from "./worker?worker&inline";
-import type { Filters, Info, Report, Request, Response } from "./engine";
+import type { Filters, Info, Report, Request, Response, SearchOrder } from "./engine";
 import { prepareInputs } from "./input";
 import { demoFile } from "../../../fixtures/demo";
 
@@ -143,17 +143,18 @@ export type Archive = ReturnType<typeof useArchive>;
 export function useSearch(
   send: Archive["send"],
   filters: Filters,
-  oldest: boolean,
+  order: SearchOrder,
   offset: number,
   limit: number,
+  saved?: string[],
 ) {
   const [page, setPage] = useState<Search>();
   useEffect(() => {
     setPage(undefined);
-    const unsubscribe = send({ type: "search", filters, oldest, offset, limit }, (r) => {
+    const unsubscribe = send({ type: "search", filters, order, offset, limit, saved }, (r) => {
       if (r.type === "search") setPage(r);
     });
     return unsubscribe;
-  }, [send, filters, oldest, offset, limit]);
+  }, [send, filters, order, offset, limit, saved]);
   return page;
 }

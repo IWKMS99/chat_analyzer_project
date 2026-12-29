@@ -188,8 +188,61 @@ export function demoFile() {
     else if (day < 5 && id % 7 === 0) m.text = "Утро на пристани";
     else if (date.getUTCMonth() === 8 && id % 13 === 0) m.text = "За грибами в субботу?";
   }
+  const recordings = [
+    "Я на станции. Давайте встретимся у выхода к парку.",
+    "На тропе мокро после дождя. Захватите сменную обувь.",
+    "Из электрички видно озеро, а на берегу уже ставят палатки.",
+    "Билеты есть на всю компанию, осталось выбрать маршрут.",
+    "В этот раз всё-таки берём с собой термос и чай.",
+    "До маяка около трёх километров вдоль берега.",
+    "На станции есть пекарня, там можно взять завтрак.",
+    "Маршрут через лес лучше оставить на воскресенье.",
+    "Камеру тоже возьму. После поездки соберу общий альбом.",
+    "Помните наш первый поход? Сегодня опять туман над рекой.",
+  ];
+  const audio = messages.filter((m) => m.media_type === "voice_message").slice(-recordings.length);
+  audio.forEach((m, i) => {
+    m.transcription = recordings[i];
+  });
+  // A complete exchange at the end of the archive, with two overlapping reply
+  // threads, an unanswered question and a map shared more than once.
+  const trip: [number, string | { type: string; text: string; href: string }[], number?, number?][] = [
+    [0, "Кто идёт к маяку в субботу?", 0, 7],
+    [1, "Я и Лера. С нами ещё Олег", 1],
+    [4, "Во сколько встречаемся?", 2],
+    [6, "Пока не забыл, вот фотографии с острова https://example.org/album", 0, 4],
+    [0, "В 9:15 у северного выхода. Электричка в 9:40", 3],
+    [3, "А где начинается тропа?", 1],
+    [2, "От станции сразу к берегу. Маршрут https://example.org/trail", 6, 5],
+    [1, "Подожди, разве мост не закрыли?", 7],
+    [5, "Спасибо за снимки! Дай нам тоже добавить свои?", 4],
+    [2, "Его открыли в пятницу. Сама переходила", 8],
+    [5, "На обратном пути можно зайти за пирогами", 1, 2],
+    [6, "Да, уже можно загрузить в общий альбом https://example.org/album", 9],
+    [0, "Кто возьмёт второй термос?", 1],
+    [7, "Я захвачу чай и кружки", 13],
+    [4, "Забронировала стол на шесть", 11, 3],
+    [3, [{ type: "text_link", text: "Меню пекарни", href: "https://cafe.example.org/menu" }], 15],
+    [1, "Отправьте мне ещё раз карту, пожалуйста", 7],
+    [2, "Держи https://example.org/trail", 17],
+    [0, "Сохранила тропу в телефон. На берегу связи нет", 18, 3],
+    [4, "А на обратную электричку кто-нибудь уже взял билеты?"],
+  ];
+  const baseId = messages.length - trip.length + 1;
+  trip.forEach(([who, text, parent, likes], i) => {
+    messages[baseId + i - 1] = {
+      id: baseId + i,
+      type: "message",
+      from_id: "user" + who,
+      from: people[who],
+      text,
+      date: new Date(Date.UTC(2026, 10, 30, 22, 35, i * 26)).toISOString().slice(0, 19),
+      ...(parent ? { reply_to_message_id: baseId + parent - 1 } : {}),
+      ...(likes ? { reactions: [{ type: "emoji", emoji: "❤️", count: likes }] } : {}),
+    };
+  });
   // A few conversations from the same fictional account for cross-chat navigation.
-  // Keep the primary room stable so historical demo counts stay comparable.
+  // The small chats have their own participants, dates and message IDs.
   const other = people.slice(1, 6).map((name, i) => {
     const pool = [
       [

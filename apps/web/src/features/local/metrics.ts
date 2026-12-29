@@ -21,7 +21,7 @@ function containsWord(text: string, word: string) {
   return false;
 }
 
-export function matches(filters: Filters) {
+export function matches(filters: Filters, byId?: Map<string, Message>) {
   const { person, kind, weekday: day, hour: clock } = filters;
   const from = filters.from ? Date.parse(filters.from) : -Infinity;
   const before = filters.to ? Date.parse(filters.to) + DAY : Infinity;
@@ -40,7 +40,17 @@ export function matches(filters: Filters) {
       !!row.links?.some((link) => fold(link).includes(query))) &&
     (!word || containsWord(row.text, word)) &&
     (!filters.withWords || filters.withWords.every((w) => containsWord(row.text, w))) &&
+    (!filters.replyTo ||
+      !!(row.replyId && validTarget(row, byId?.get(row.replyId))?.person === filters.replyTo)) &&
+    (!filters.reaction ||
+      !!row.breakdown?.some((part) => part.label === filters.reaction && part.count > 0)) &&
     (!filters.emoji || row.text.match(EMOJI)?.includes(filters.emoji) === true);
+}
+
+function validTarget(row: Message, target?: Message) {
+  return target && !target.generatedId && target.person !== row.person && row.time >= target.time
+    ? target
+    : undefined;
 }
 
 function* frequencies(counts: Map<string, number>): Iterable<Frequency> {
@@ -71,8 +81,8 @@ export function buildReport(
   names: Map<string, string>,
   byId: Map<string, Message>,
   publicRow: (message: Message) => Row,
+  terms = new Map<string, number>(),
 ): Report {
-  const terms = new Map<string, number>();
   const emoji = new Map<string, number>();
   const reactionTypes = new Map<string, number>();
   const people = new Map<string, Person>();
@@ -130,8 +140,8 @@ export function buildReport(
     if (replyId) {
       author.replies++;
       replies++;
-      const target = byId.get(replyId);
-      if (target && target.person !== person && time >= target.time) {
+      const target = validTarget(message, byId.get(replyId));
+      if (target) {
         const delay = time - target.time;
         allGaps.push(delay);
         if (!gaps.has(person)) gaps.set(person, []);

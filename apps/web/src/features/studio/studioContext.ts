@@ -19,7 +19,7 @@ export type ChatProps = {
   go: (p: Page) => void;
 };
 export type Session = ChatProps & {
-  inspect: (id: string, chat?: number) => void;
+  inspect: (id: string, chat?: number, startInThread?: boolean) => void;
   saved: string[];
   bookDraft: BookDraft;
   setBookDraft: (v: BookDraft) => void;

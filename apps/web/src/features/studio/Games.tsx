@@ -117,12 +117,6 @@ export function Games() {
             </button>
           }
         >
-          <p className="muted">
-            {L(
-              "Уберите всё, что не хотите показывать. Откройте вопрос, чтобы проверить варианты и правильный ответ.",
-              "Deselect private content. Expand a question to review the choices and correct answer.",
-            )}
-          </p>
           <div className="review-list">
             {result.deck.map((q, i) => (
               <Review
@@ -265,15 +259,7 @@ export function Games() {
         </details>
         <p className="privacy-note">
           <ShieldCheck />
-          {playerCount === 1
-            ? L(
-                "Если кто-то видит ваш экран, сначала проверьте вопросы.",
-                "Review the questions first if anyone can see your screen.",
-              )
-            : L(
-                "Сначала вы увидите все вопросы и сможете убрать личные. Не включайте демонстрацию экрана до начала игры.",
-                "Review and remove private questions before you start sharing your screen.",
-              )}
+          {L("Проверьте вопросы перед показом экрана.", "Review questions before sharing your screen.")}
         </p>
         <div className="game-actions">
           {playerCount === 1 && (

@@ -1,7 +1,5 @@
-/* At 1440: 232 sidebar + 2×28 gutters + 1152 canvas. Within it the columns share 1132 + 20 gap.
-   The same reading rail wraps above forms and maps when either column would be narrower than 330. */
 .nav-gap {
-  height: 26px;
+  height: 18px;
 }
 nav hr {
   border: 0;
@@ -15,8 +13,41 @@ nav hr {
 .mobile-nav nav hr {
   margin-block: 7px;
 }
-.heading:has(+ .subnav) {
-  margin-bottom: 12px;
+.section-bar {
+  min-width: 0;
+  margin-bottom: var(--gap);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.section-bar > .subnav {
+  min-width: 0;
+  margin-bottom: 0;
+  border: 0;
+}
+.section-bar .subnav button {
+  padding-block: 18px;
+  white-space: nowrap;
+}
+.section-bar > .filter-actions {
+  flex-shrink: 0;
+}
+@media (min-width: 731px) {
+  .section-bar .filter-actions .btn {
+    border-color: transparent;
+    padding-inline: 9px;
+  }
+  .section-bar .filter-actions .btn:hover {
+    background: var(--soft);
+  }
+  .section-bar .filter-actions {
+    gap: 3px;
+  }
+  .section-bar .filter-actions .period {
+    padding-inline-start: 0;
+  }
 }
 .subnav {
   margin-bottom: var(--gap);

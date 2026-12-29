@@ -1,8 +1,10 @@
+import { Highlight } from "../../shared/Highlight";
+import { useStudio } from "../studio/studioContext";
 import { LineActions } from "../studio/session";
 import { useState, useMemo, useEffect } from "react";
-import { ArrowRight, ArrowDown, ArrowUp, Search, Heart, ChevronDown, X } from "lucide-react";
+import { Bookmark, ArrowRight, ArrowDown, ArrowUp, Search, Heart, ChevronDown, X } from "lucide-react";
 import { useSearch, type Archive } from "./useArchive";
-import type { Filters, Info, Report, Row, Kind, Person } from "./engine";
+import type { Filters, Info, Report, Row, Kind, Person, SearchOrder } from "./engine";
 import type { Drill } from "./Charts";
 import { Avatar, Panel, Go, Empty, Pager, useFormat, pad } from "../../shared/ui";
 
@@ -114,12 +116,6 @@ export function WordList({ report, drill, more }: { report: Report; drill: Drill
       )}
       {!more && (
         <>
-          <p className="note">
-            {L(
-              "До 100 частых слов длиной от 3 до 64 символов. Ссылки и служебные слова пропускаем.",
-              "Up to 100 terms of 3–64 characters, excluding links and common stop words.",
-            )}
-          </p>
           {report.terms.length > 10 && (
             <button className="go" onClick={() => change(limit === 10 ? 100 : 10)}>
               {limit === 10 ? L("Показать больше", "Show more") : L("Свернуть", "Show less")}
@@ -281,23 +277,17 @@ export function People({ info, report, drill }: Shared) {
         </div>
         {!filtered.length && <Empty>{L("Никто не найден", "No matching authors")}</Empty>}
         <Pager total={filtered.length} limit={30} offset={offset} onChange={jump} />
-        <p className="note">
-          {L(
-            "Беседу начинает тот, кто написал первым или после часа тишины. Нажмите на имя, чтобы посмотреть детали.",
-            "The first message or a gap of one hour starts a conversation. Select a name to read their messages.",
-          )}
-        </p>
       </Panel>
       <Panel title={L("Кто кому отвечает", "Who replies to whom")}>
         {report.pairs.length ? (
           <div className="pairs">
             {report.pairs.slice(0, 10).map((pair, i) => (
-              <div key={i}>
+              <button key={i} onClick={() => drill({ person: pair.source, replyTo: pair.target })}>
                 {identity(pair.source)}
                 <ArrowRight />
                 {identity(pair.target)}
                 <b>{num(pair.count)}</b>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
@@ -310,7 +300,8 @@ export function People({ info, report, drill }: Shared) {
   );
 }
 
-function MessagesList({ rows, info }: { rows: Row[]; info: Info }) {
+function MessagesList({ rows, info, query }: { rows: Row[]; info: Info; query?: string }) {
+  const { inspect } = useStudio();
   const { date, kinds, num, L } = useFormat();
   const identity = useMemo(() => identities(info), [info]);
   return (
@@ -342,11 +333,26 @@ function MessagesList({ rows, info }: { rows: Row[]; info: Info }) {
                   }{" "}
                 </small>
               )}
-              {m.text || m.transcript}
+              <Highlight value={m.text || m.transcript || ""} query={query} />
+              {m.text && m.transcript && (
+                <>
+                  {"\n"}
+                  <Highlight value={m.transcript} query={query} />
+                </>
+              )}
             </p>
-            {m.reactions > 0 && (
+            {(m.reactions > 0 || !!m.answers) && (
               <footer>
-                <Heart size={14} /> {num(m.reactions)}
+                {m.reactions > 0 && (
+                  <>
+                    <Heart size={14} /> {num(m.reactions)}
+                  </>
+                )}
+                {!!m.answers && (
+                  <button className="go" onClick={() => inspect(m.id, undefined, true)}>
+                    {L("Прямые ответы", "Direct replies") + " · " + num(m.answers)}
+                  </button>
+                )}
               </footer>
             )}
           </article>
@@ -388,9 +394,9 @@ export function Content({ info, report, drill }: Shared) {
         <Panel title={L("Полученные реакции", "Reactions received")}>
           <div className="symbols">
             {report.reactionTypes.slice(0, 12).map((e) => (
-              <span key={e.label}>
+              <button key={e.label} onClick={() => drill({ reaction: e.label })}>
                 {e.label} <small>{num(e.count)}</small>
-              </span>
+              </button>
             ))}
             {!report.reactionTypes.length && <Empty>{L("Реакций нет", "No reactions")}</Empty>}
           </div>
@@ -419,12 +425,23 @@ export function Messages({
 }) {
   const { num, L, kinds } = useFormat();
   const [query, set] = useState(filters.query || "");
-  const [oldest, change] = useState(false);
+  const { saved } = useStudio();
+  const [bookmarks, onlySaved] = useState(false);
+  const [order, change] = useState<SearchOrder>("recent");
+  const options: Record<SearchOrder, string> = {
+    recent: L("Сначала новые", "Newest first"),
+    oldest: L("Сначала старые", "Oldest first"),
+    reactions: L("Больше реакций", "Most reactions"),
+    answers: L("Больше ответов", "Most direct replies"),
+  };
   const [offset, jump] = useState(0);
   useEffect(() => jump(0), [filters]);
   useEffect(() => set(filters.query || ""), [filters.query]);
   const limit = 25;
-  const page = useSearch(send, filters, oldest, offset, limit);
+  const page = useSearch(send, filters, order, offset, limit, bookmarks ? saved : undefined);
+  useEffect(() => {
+    if (page && offset > 0 && offset >= page.total) jump(Math.max(0, offset - limit));
+  }, [page, offset]);
   return (
     <div className="stack">
       <form
@@ -473,17 +490,38 @@ export function Messages({
             ))}
           </select>
         </label>
-        <button
-          className="btn"
-          type="button"
-          onClick={() => {
-            change(!oldest);
-            jump(0);
-          }}
-        >
-          {oldest ? <ArrowUp /> : <ArrowDown />}
-          {oldest ? L("Сначала старые", "Oldest first") : L("Сначала новые", "Newest first")}
-        </button>
+        <label className="select">
+          {options[order]}
+          <ChevronDown size={14} />
+          <select
+            aria-label={L("Порядок сообщений", "Order messages")}
+            value={order}
+            onChange={(e) => {
+              change(e.target.value as SearchOrder);
+              jump(0);
+            }}
+          >
+            {Object.entries(options).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {(saved.length > 0 || bookmarks) && (
+          <button
+            type="button"
+            className={"btn" + (bookmarks ? " chosen" : "")}
+            aria-pressed={bookmarks}
+            onClick={() => {
+              onlySaved(!bookmarks);
+              jump(0);
+            }}
+          >
+            <Bookmark size={16} />
+            {L("Из книги", "In book")}
+          </button>
+        )}
       </form>
       {!page ? (
         <div role="status">{L("Ищем…", "Searching…")}</div>
@@ -496,7 +534,7 @@ export function Messages({
         >
           {page.total ? (
             <>
-              <MessagesList rows={page.rows} info={info} />
+              <MessagesList rows={page.rows} info={info} query={filters.query || filters.word} />
               <Pager
                 total={page.total}
                 limit={limit}
@@ -508,12 +546,7 @@ export function Messages({
               />
             </>
           ) : (
-            <Empty>
-              {L(
-                "Совпадений нет. Попробуйте другую фразу или сбросьте фильтры.",
-                "No matches. Try another phrase or reset filters.",
-              )}
-            </Empty>
+            <Empty>{L("Совпадений нет", "No matches")}</Empty>
           )}
         </Panel>
       )}

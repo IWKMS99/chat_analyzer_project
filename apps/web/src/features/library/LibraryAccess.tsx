@@ -16,13 +16,10 @@ export function LibraryAccess({ session, status }: { session: Session; status: S
       </h1>
       <p>
         {status.exists
-          ? L(
-              "Введите пароль. Библиотека блокируется через 15 минут бездействия.",
-              "Enter your password. The library locks after 15 minutes of inactivity.",
-            )
+          ? L("Автоблокировка через 15 минут бездействия.", "Locks after 15 minutes of inactivity.")
           : L(
-              "Здесь можно хранить большие чаты, искать по смыслу и расшифровывать голосовые. База и поисковый индекс зашифрованы на этом устройстве.",
-              "Store large archives, search by meaning and transcribe voice notes. Messages and search indexes live in an encrypted database on this device.",
+              "Чаты и поисковый индекс хранятся на этом устройстве в зашифрованном виде.",
+              "Your chats and search index are encrypted on this device.",
             )}
       </p>
       {status.libraries.length > 0 && (

@@ -400,12 +400,6 @@ export function Rhythm({ report, drill }: { report: Report; drill: Drill }) {
             </div>
           ))}
         </dl>
-        <p className="note">
-          {L(
-            "Новую беседу отсчитываем с первого сообщения и после каждой паузы от часа. Для медианы учитываем прямые ответы другим людям, если исходное сообщение есть в чате.",
-            "The first message and gaps of at least an hour start conversations. Median time includes direct replies to others with a known original message.",
-          )}
-        </p>
       </Panel>
     </>
   );

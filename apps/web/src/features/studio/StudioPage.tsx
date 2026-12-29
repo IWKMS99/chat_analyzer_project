@@ -7,6 +7,8 @@ import { Games } from "./Games";
 import { Account, Rooms } from "./ArchiveViews";
 import { Across } from "./ArchiveSearch";
 import { Voice } from "./VoiceNotes";
+import { Talks } from "./discussions/TalkExplorer";
+import { LinkShelf } from "./discussions/LinkShelf";
 import { StudioHeading } from "./session";
 
 export function StudioPage({ page }: { page: Page }) {
@@ -15,6 +17,10 @@ export function StudioPage({ page }: { page: Page }) {
   return (
     <>
       <StudioHeading page={page} />
+      {(page === "conversations" || page === "threads" || page === "inquiries") && (
+        <Talks key={page} mode={page} />
+      )}
+      {page === "links" && <LinkShelf />}
       {page === "duet" && <Duet />}
       {page === "network" && <Network />}
       {page === "memories" && <CalendarView />}

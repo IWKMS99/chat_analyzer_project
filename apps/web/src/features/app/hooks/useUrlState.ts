@@ -5,6 +5,10 @@ export const offline = desktop || import.meta.env.MODE === "offline";
 export const pages = [
   "overview",
   "activity",
+  "conversations",
+  "threads",
+  "inquiries",
+  "links",
   "people",
   "language",
   "messages",

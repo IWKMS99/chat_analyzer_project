@@ -179,8 +179,8 @@ function Export({
     <Dialog title={L("Скачать отчёт", "Download report")} onClose={close}>
       <p>
         {L(
-          "В отчёт попадут данные с текущими фильтрами. Таблица участников и JSON содержат имена. JSON также включает ID, частые слова и условия поиска.",
-          "Exports use current filters. People CSV and JSON contain names. JSON also includes IDs, frequent words and search filters.",
+          "В CSV участников есть имена. В JSON также попадут ID, слова и поисковые запросы.",
+          "Participant CSV includes names. JSON also includes IDs, words and search terms.",
         )}
       </p>
       <div className="chat-options">
@@ -227,7 +227,7 @@ function Export({
           }
         >
           <FileJson />
-          {L("Все показатели без текстов сообщений", "All metrics without message bodies")}
+          {L("Статистика без переписки", "All metrics without message bodies")}
           <small>JSON</small>
         </button>
         <button
@@ -237,7 +237,7 @@ function Export({
           }}
         >
           <Printer />
-          {L("Печать текущего экрана", "Print current view")}
+          {L("Печать", "Print current view")}
           <small>PDF</small>
         </button>
       </div>
@@ -248,12 +248,11 @@ function Export({
 interface Props {
   archive: Archive;
   selection: Selection;
-  title: string;
   page: Page;
   go: (page: Page) => void;
 }
 
-export function Dashboard({ archive, selection, title, page, go }: Props) {
+export function Dashboard({ archive, selection, page, go }: Props) {
   const { info } = selection;
   const { report: r, filters: f, setFilters, send } = archive;
   const { range, L, weekdays, kinds } = useFormat();
@@ -275,19 +274,22 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
   const tags = Object.entries({
     kind: f.kind && kinds[f.kind],
     emoji: f.emoji,
+    replyTo:
+      f.replyTo && L("Кому — ", "To ") + (info.people.find((p) => p.id === f.replyTo)?.name ?? f.replyTo),
+    reaction: f.reaction && L("Реакция ", "Reaction ") + f.reaction,
     word: f.word && "«" + f.word + "»",
     ...Object.fromEntries((f.withWords || []).map((s, i) => ["with" + i, "«" + s + "»"])),
     weekday: f.weekday === undefined ? undefined : weekdays[f.weekday],
     hour: f.hour === undefined ? undefined : pad(f.hour) + ":00–" + pad(f.hour) + ":59",
-    query: f.query && L("Поиск «", "Search “") + f.query + L("»", "”"),
+    query: page !== "messages" && f.query && L("Поиск «", "Search “") + f.query + L("»", "”"),
   }).filter(([, label]) => label);
   const filtered = !!(tags.length || author || from !== info.from || to !== info.to);
   const overview = page === "overview";
   const shared = { info, drill };
   return (
     <>
-      <div className="heading report-heading">
-        <h1>{overview ? L("Обзор чата", "Chat overview") : title}</h1>
+      <div className="heading report-heading section-bar">
+        <Subnav page={page} go={go} />
         <p className="only-print">
           {info.chats[info.index].name} · {range(from, to)} {author?.name}
         </p>
@@ -314,7 +316,6 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
           </button>
         </div>
       </div>
-      <Subnav page={page} go={go} />
       {filtered && (
         <div className="tags">
           {tags.map(([key, value]) => (
@@ -381,7 +382,9 @@ export function Dashboard({ archive, selection, title, page, go }: Props) {
             )}
             {page === "people" && <People {...shared} report={r} />}
             {page === "language" && <Content {...shared} report={r} />}
-            {page === "compare" && <Compare filters={f} from={from} to={to} send={send} />}
+            {page === "compare" && (
+              <Compare {...shared} key={from + "/" + to} filters={f} from={from} to={to} send={send} />
+            )}
           </>
         ))}
     </>

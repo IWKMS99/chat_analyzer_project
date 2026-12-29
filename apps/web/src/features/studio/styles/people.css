@@ -219,7 +219,7 @@
 }
 .edge-list button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 15px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 15px minmax(0, 1fr) auto 14px;
   text-align: left;
   align-items: center;
   gap: 10px;

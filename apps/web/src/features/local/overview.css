@@ -34,7 +34,7 @@
   text-decoration: underline;
   color: var(--muted);
 }
-/* Desktop: 1440 - 232 sidebar - 2x28 gutters = 1152. Two columns (732 + 400) + 20 gap. */
+/* 1440 − (220 sidebar + 8 inset + 2 border + 48 padding) = 1162, including the column gap. */
 .board,
 .stack {
   display: grid;
@@ -55,12 +55,11 @@
   align-items: start;
 }
 .panel,
-.overview-stats,
 .empty,
 .pending,
 .alert {
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--rule);
   min-width: 0;
 }
@@ -77,12 +76,18 @@
 }
 .overview-stats {
   grid-template-columns: 1.05fr 1fr 1.13fr 1fr 1.22fr;
-  padding-block: 19px;
+  padding-block: 5px 9px;
   margin-bottom: var(--gap);
 }
 .stats > div {
   min-width: 0;
   padding-inline: clamp(16px, 2vw, 36px);
+}
+.overview-stats > div:first-child {
+  padding-left: 0;
+}
+.overview-stats > div:last-child {
+  padding-right: 0;
 }
 .stats > div + div {
   border-left: 1px solid var(--rule);

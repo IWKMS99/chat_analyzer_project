@@ -1,5 +1,6 @@
 import { strict as assert } from "node:assert";
 import { readFile } from "node:fs/promises";
+import { checkExplorer } from "./explorer.mjs";
 import { launchBrowser } from "./browser.mjs";
 
 const app = new URL("../dist-offline/index.html", import.meta.url).href;
@@ -248,6 +249,7 @@ try {
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   );
   await close();
+  await checkExplorer(ctx, app);
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
   console.log("No external requests or browser errors");

@@ -13,6 +13,7 @@ export interface Row {
   kind: Kind;
   reactions: number;
   reply?: string;
+  answers?: number;
   seconds?: number;
   transcript?: string;
 }

@@ -2,6 +2,7 @@ import { useI18n } from "../i18n/useI18n";
 import type { Page } from "../app/hooks/useUrlState";
 import {
   LayoutDashboard,
+  ListTree,
   Users,
   MessagesSquare,
   CalendarDays,
@@ -14,8 +15,9 @@ import {
 
 export const groups = {
   overview: ["overview", "activity", "compare"],
+  conversations: ["conversations", "threads", "inquiries"],
   people: ["people", "duet", "network"],
-  messages: ["messages", "language", "voice"],
+  messages: ["messages", "links", "language", "voice"],
   memories: ["memories", "phrases", "book"],
   recap: ["recap", "awards"],
   quiz: ["quiz"],
@@ -28,6 +30,7 @@ export const groupFor = (page: Page) =>
   (Object.keys(groups) as Group[]).find((g) => (groups[g] as readonly Page[]).includes(page)) || "overview";
 export const icons = {
   overview: LayoutDashboard,
+  conversations: ListTree,
   people: Users,
   messages: MessagesSquare,
   memories: CalendarDays,
@@ -40,6 +43,7 @@ export const icons = {
 export function useSections() {
   const { L } = useI18n();
   const labels: Record<Group, string> = {
+    conversations: L("Разговоры", "Discussions"),
     overview: L("Обзор", "Overview"),
     people: L("Участники", "Participants"),
     messages: L("Сообщения", "Messages"),
@@ -55,11 +59,15 @@ export function useSections() {
     overview: L("Сводка", "Summary"),
     people: L("Рейтинг", "Ranking"),
     messages: L("Переписка", "Conversation"),
+    conversations: L("По времени", "By time"),
+    threads: L("Ветки ответов", "Threads"),
+    inquiries: L("Вопросы", "Questions"),
+    links: L("Ссылки", "Links"),
     activity: L("Активность", "Activity"),
     compare: L("Сравнение", "Compare"),
     duet: L("Вдвоём", "Two people"),
     network: L("Карта связей", "Reply map"),
-    language: L("Слова и медиа", "Words & media"),
+    language: L("Слова", "Words"),
     voice: L("Голосовые", "Voice notes"),
     memories: L("Календарь", "Calendar"),
     phrases: L("Словарь чата", "Phrases"),

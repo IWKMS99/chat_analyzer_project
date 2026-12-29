@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
+import { PAGE } from "./discussions/reader";
+import { Highlight } from "../../shared/Highlight";
 import { BookmarkCheck, Bookmark, MessageSquareText } from "lucide-react";
-import { useFormat, Dialog, Empty } from "../../shared/ui";
+import { useFormat, Dialog, Empty, Pager } from "../../shared/ui";
 import { clock } from "../../shared/timeline";
 import { useStudio, useStudy } from "./studioContext";
 import { LocalMedia } from "./Attachments";
@@ -53,11 +55,19 @@ export function Transcript({
   focus,
   chat,
   compactDates = false,
+  jump,
+  query,
+  embedded = false,
+  questionTime,
 }: {
   rows: Moment[];
   focus?: string;
   chat?: number;
   compactDates?: boolean;
+  jump?: (id: string) => void;
+  query?: string;
+  questionTime?: number;
+  embedded?: boolean;
 }) {
   const { date, kinds, L, duration } = useFormat();
   const { selection } = useStudio();
@@ -65,39 +75,72 @@ export function Transcript({
   return (
     <div className="transcript">
       {rows.map((m) => (
-        <article key={m.id} className={m.id === focus ? "highlight" : ""}>
+        <article key={m.id} className={m.id === focus ? "highlight" : ""} data-message={m.id}>
           <div className="line-heading">
             <strong dir="auto">{m.name}</strong>
             <time>
               {!compactDates && date(m.time, true) + " · "}
               {clock(m.time)}
+              {questionTime !== undefined && m.id !== focus && (
+                <> · +{duration((m.time - questionTime) / 1000)}</>
+              )}
             </time>
-            {current && (!focus ? <LineActions id={m.id} /> : <BookmarkButton id={m.id} />)}
+            {current && (embedded || !focus ? <LineActions id={m.id} /> : <BookmarkButton id={m.id} />)}
           </div>
+          {jump && m.parent && (
+            <button className="reply-quote" onClick={() => jump(m.parent!.id)}>
+              <strong>{m.parent.name}</strong>
+              <span dir="auto">{m.parent.text || kinds[m.parent.kind]}</span>
+            </button>
+          )}
           {m.kind !== "text" && (
             <small>
               {m.kind === "voice" ? L("Голосовое", "Voice note") : kinds[m.kind]}{" "}
               {m.seconds !== undefined && "· " + duration(m.seconds)}
             </small>
           )}
-          {m.text && <p dir="auto">{m.text}</p>}
-          {m.transcript && <p>{m.transcript}</p>}
+          {m.text && (
+            <p dir="auto">
+              <Highlight value={m.text} query={query} />
+            </p>
+          )}
+          {m.transcript && (
+            <p dir="auto">
+              <Highlight value={m.transcript} query={query} />
+            </p>
+          )}
           {current && <LocalMedia m={m} />}
         </article>
       ))}
     </div>
   );
 }
-export function ContextView({ id, chat, close }: { id: string; chat?: number; close: () => void }) {
+export function centerLine(el: HTMLElement | null) {
+  if (!el) return;
+  const line = el.querySelector<HTMLElement>(".highlight");
+  const top = line && line.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+  el.scrollTop =
+    line && top !== null ? Math.max(0, top - Math.max(12, (el.clientHeight - line.offsetHeight) / 2)) : 0;
+}
+export function ContextView({
+  id,
+  chat,
+  close,
+  startInThread = false,
+}: {
+  id: string;
+  chat?: number;
+  startInThread?: boolean;
+  close: () => void;
+}) {
   const { selection } = useStudio(),
     { L } = useFormat();
-  const [radius, set] = useState(3);
-  const data = useStudy("excerpt", { id, chat, radius });
+  const [anchor, setAnchor] = useState(id);
+  const [thread, choose] = useState(startInThread);
+  const [offset, page] = useState<number>();
+  const data = useStudy("readDiscussion", { id: anchor, chat, mode: thread ? "thread" : "context", offset });
   useEffect(() => {
-    const el = document.querySelector<HTMLDialogElement>("dialog.context-popup");
-    const line = el?.querySelector<HTMLElement>(".highlight");
-    if (el && line)
-      el.scrollTop = Math.max(0, line.offsetTop - el.clientHeight / 2 + Math.min(100, line.offsetHeight / 2));
+    if (data) centerLine(document.querySelector<HTMLElement>("dialog.context-popup .transcript"));
   }, [data]);
   return (
     <Dialog
@@ -105,18 +148,54 @@ export function ContextView({ id, chat, close }: { id: string; chat?: number; cl
       title={selection.info.chats[chat ?? selection.info.index]?.name || L("Переписка", "Chat")}
       onClose={close}
     >
-      {!data ? (
+      {data === undefined ? (
         <Loading />
-      ) : !data.rows.length ? (
+      ) : !data ? (
         <Empty>{L("Сообщение недоступно", "Message unavailable")}</Empty>
       ) : (
         <>
-          <Transcript rows={data.rows} focus={id} chat={chat} />
-          {(data.next || data.previous) && radius < 80 && (
-            <button className="btn" onClick={() => set(Math.min(80, radius + 8))}>
-              {L("Больше сообщений", "More messages")}
-            </button>
-          )}
+          <div className="context-tools">
+            {data.threadSize > 1 && (
+              <button
+                className="go"
+                onClick={() => {
+                  choose(!thread);
+                  page(undefined);
+                }}
+              >
+                {thread
+                  ? L("Вся переписка", "Full chat")
+                  : L("Ветка ответов", "Reply thread") + " · " + data.threadSize.toLocaleString()}
+              </button>
+            )}
+            {anchor !== id && (
+              <button
+                className="go"
+                onClick={() => {
+                  setAnchor(id);
+                  page(undefined);
+                }}
+              >
+                {L("К исходному", "Original message")}
+              </button>
+            )}
+            <Pager
+              compact={L("Сообщения", "Messages")}
+              total={data.total}
+              limit={PAGE}
+              offset={data.offset}
+              onChange={page}
+            />
+          </div>
+          <Transcript
+            rows={data.rows}
+            focus={anchor}
+            chat={chat}
+            jump={(next) => {
+              setAnchor(next);
+              page(undefined);
+            }}
+          />
         </>
       )}
     </Dialog>

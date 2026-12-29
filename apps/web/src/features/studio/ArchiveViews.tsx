@@ -290,27 +290,11 @@ function ConversationDirectory({
         >
           <option value="all">{L("Все чаты", "All chats")}</option>
           <option value="new">{L("Новые за период", "New in period")}</option>
-          <option value="quiet">{L("Без активности", "Inactive")}</option>
-          <option value="again">{L("После паузы", "Resumed")}</option>
+          <option value="quiet">{L("Тишина от 90 дней", "Inactive 90+ days")}</option>
+          <option value="again">{L("Пауза от 30 дней", "Resumed after 30+ days")}</option>
         </select>
       }
     >
-      {mode === "quiet" && (
-        <p className="note">
-          {L(
-            "Собеседники, которые не писали в последние 90 дней выбранного периода. Отсчёт от последнего сообщения в этом периоде.",
-            "People last active at least 90 days before the final message in this period.",
-          )}
-        </p>
-      )}
-      {mode === "again" && (
-        <p className="note">
-          {L(
-            "Перерывы в личных чатах от 30 дней. Справа длина паузы в днях.",
-            "Direct conversations after at least 30 days apart. Figures show days away.",
-          )}
-        </p>
-      )}
       <div className="directory">
         {visible.slice(offset, offset + 6).map((c) => (
           <button key={c.key} onClick={() => open(c.index)}>
@@ -318,7 +302,10 @@ function ConversationDirectory({
               <strong>{c.name}</strong>
               <small>{c.detail}</small>
             </span>
-            <b>{num(c.count)}</b>
+            <b>
+              {num(c.count)}
+              {mode === "again" && L(" дн.", " days")}
+            </b>
             <ArrowRight size={14} />
           </button>
         ))}
