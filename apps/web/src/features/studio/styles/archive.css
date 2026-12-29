@@ -52,12 +52,12 @@
 .search-intro {
   display: grid;
   justify-items: start;
-  gap: 10px;
-  padding: 30px;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
 }
-.search-intro p {
-  max-width: 66ch;
-  margin-bottom: 8px;
+.search-intro button {
+  text-align: start;
 }
 .hit {
   display: block;

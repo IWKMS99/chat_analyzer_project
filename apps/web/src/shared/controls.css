@@ -71,16 +71,16 @@ input::placeholder {
   border-color: transparent;
 }
 .btn.main-action {
-  background: #0874cf;
-  color: #fff;
+  background: var(--primary);
+  color: var(--on-primary);
   border: 0;
   font-weight: 600;
   height: 40px;
   margin: 0 6px 2px;
 }
 .btn.main-action:hover:not(:disabled) {
-  background: #0563b6;
-  color: #fff;
+  background: var(--accent-ink);
+  color: var(--surface);
 }
 .go {
   color: var(--accent);

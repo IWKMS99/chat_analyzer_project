@@ -99,11 +99,40 @@
   .mobile-nav nav hr {
     margin-block: 7px;
   }
-  .heading:has(+ .subnav) {
-    margin-bottom: 6px;
+  .heading.section-bar {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    row-gap: 8px;
+    align-items: center;
   }
-  .heading:has(> .compact-save) {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .section-bar .subnav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .section-bar .subnav button {
+    padding-block: 12px;
+  }
+  .section-bar .subnav [aria-current]::after {
+    bottom: 0;
+  }
+  .section-bar.report-heading {
+    border: 0;
+  }
+  .section-bar.report-heading .subnav {
+    width: 100%;
+    border-bottom: 1px solid var(--rule);
+  }
+  .section-bar.report-heading .btn {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .section-bar.report-heading .btn svg {
+    display: none;
+  }
+  .heading:has(.compact-save) .subnav {
+    max-width: calc(100% - 90px);
   }
   .heading > .compact-save {
     display: inline-flex;

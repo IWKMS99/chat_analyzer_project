@@ -123,14 +123,7 @@ export function Across() {
         }}
       />
       {invalid ? null : !searching ? (
-        <section className="panel search-intro">
-          <h2>{L("Что вы хотите найти?", "What are you looking for?")}</h2>
-          <p className="muted">
-            {L(
-              "Поиск учитывает слова, похожие выражения, месяц, год и ссылки. Откройте результат, чтобы посмотреть соседние сообщения.",
-              "Search by keywords, related expressions, month, year and links. Open a result to read nearby messages.",
-            )}
-          </p>
+        <section className="search-intro" aria-label={L("Примеры поиска", "Search examples")}>
           {[
             selection.demo
               ? L("Где мы встречались в октябре?", "Where did we meet in October?")
@@ -157,14 +150,7 @@ export function Across() {
         <Loading />
       ) : (
         <Panel title={L("Найдено", "Matches") + " · " + num(data.total)}>
-          {data.rows.length === 0 && (
-            <Empty>
-              {L(
-                "Ничего не нашлось. Проверьте фильтры или сократите запрос.",
-                "No matches. Check the filters or shorten your query.",
-              )}
-            </Empty>
-          )}
+          {data.rows.length === 0 && <Empty>{L("Совпадений нет", "No matches")}</Empty>}
           {data.rows.map((hit) => (
             <button
               className="hit"

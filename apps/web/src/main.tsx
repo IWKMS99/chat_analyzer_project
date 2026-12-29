@@ -14,6 +14,7 @@ import "./features/app/print.css";
 import "./features/studio/studio.css";
 import "./features/studio/editions.css";
 import "./features/studio/narrow.css";
+import "./features/studio/discussions/explorer.css";
 
 const runtimeApiBaseUrl = (globalThis as { __CHAT_ANALYZER_API_BASE_URL__?: string })
   .__CHAT_ANALYZER_API_BASE_URL__;

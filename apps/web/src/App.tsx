@@ -9,7 +9,7 @@ import { WorkspaceDialogs, type WorkspaceDialog } from "./features/app/Workspace
 import { ImportAlert } from "./features/app/ImportAlert";
 import { StudioProvider, type StoredDraft } from "./features/studio/session";
 import { StudioPage } from "./features/studio/StudioPage";
-import { groupFor, useSections } from "./features/studio/navigation";
+
 import { useLibraryGuard } from "./features/library/useLibraryGuard";
 
 const ServerWorkspace = offline
@@ -35,8 +35,6 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
     () => (selection?.batch === undefined ? undefined : new Map<number, StoredDraft>()),
     [selection?.batch],
   );
-  const { labels: titles } = useSections();
-  const group = groupFor(page);
   const common = ["overview", "activity", "people", "language", "compare", "messages"].includes(page);
   const close = () => show(null);
 
@@ -124,7 +122,7 @@ function Workspace({ navigation }: { navigation: ReturnType<typeof useUrlState> 
                       archive={archive}
                       selection={selection}
                       page={page}
-                      title={titles[group]}
+
                       go={go}
                     />
                   ) : (

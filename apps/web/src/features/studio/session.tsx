@@ -19,7 +19,7 @@ export function StudioProvider({
 }: ChatProps & { children: ReactNode; drafts: Map<number, StoredDraft> }) {
   const room = props.selection.info.index;
   const restore = drafts.get(room);
-  const [active, inspect] = useState<{ id: string; chat?: number }>();
+  const [active, inspect] = useState<{ id: string; chat?: number; startInThread?: boolean }>();
   const [saved, setSaved] = useState<string[]>(restore?.saved ?? []);
   const [attachments, setFiles] = useState(restore?.attachments ?? new Map<string, File>());
   const [album, setAlbum] = useState<File[]>(restore?.album ?? []);
@@ -33,7 +33,7 @@ export function StudioProvider({
     ...props,
     bookDraft,
     setBookDraft,
-    inspect: (id, chat) => inspect({ id, chat }),
+    inspect: (id, chat, startInThread) => inspect({ id, chat, startInThread }),
     saved,
     toggle: (id) => setSaved((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])),
     attachments,
@@ -77,13 +77,16 @@ export function StudioProvider({
 export function StudioHeading({ page, children }: { page: Page; children?: ReactNode }) {
   const { go } = useStudio();
   const { labels } = useSections();
-  return (
-    <>
+  if (page === "quiz")
+    return (
       <div className="heading">
         <h1>{labels[groupFor(page)]}</h1>
-        {children}
       </div>
+    );
+  return (
+    <div className="heading section-bar">
       <Subnav page={page} go={go} />
-    </>
+      {children}
+    </div>
   );
 }

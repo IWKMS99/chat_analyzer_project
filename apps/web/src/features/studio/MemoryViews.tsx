@@ -403,12 +403,7 @@ export function PhraseView() {
             }}
           />
           {!list.length && result && (
-            <p className="note">
-              {L(
-                "Совпадений нет. Попробуйте другое выражение или категорию.",
-                "No matches. Try another expression or category.",
-              )}
-            </p>
+            <p className="note">{L("Совпадений нет", "No matches. Try another expression or category.")}</p>
           )}
         </Panel>
         {!result ? (

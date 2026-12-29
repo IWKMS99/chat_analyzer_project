@@ -20,6 +20,7 @@ export function FilterToggle({
   return (
     <button
       className="go"
+      type="button"
       aria-expanded={expanded}
       aria-controls="query-filters"
       onClick={() => toggle(!expanded)}

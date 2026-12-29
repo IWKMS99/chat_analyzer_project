@@ -13,20 +13,12 @@ import {
   span,
 } from "./shared";
 import type { Message } from "../../shared/message";
-import { top, URL as URLS, STOP_WORDS } from "../../shared/statistics";
+import { top, STOP_WORDS } from "../../shared/statistics";
 import { fold, type Kind } from "../../shared/message";
 
+import { urls } from "./discussions/links";
 function domainsOf(row: Message) {
-  if (!row.links?.length && !/(?:https?:\/\/|www\.|t\.me\/)/i.test(row.text)) return [];
-  const addresses = [...new Set([...(row.text.match(URLS) || []), ...(row.links || [])])];
-  return addresses.flatMap((s) => {
-    try {
-      const url = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
-      return url.hostname ? [url.hostname.replace(/^www\./, "")] : [];
-    } catch {
-      return [];
-    }
-  });
+  return urls(row).map(({ host }) => host);
 }
 
 export function account(

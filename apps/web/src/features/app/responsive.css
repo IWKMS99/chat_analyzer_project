@@ -1,6 +1,6 @@
 @media (max-width: 1280px) {
   :root {
-    --bar: 228px;
+    --bar: 205px;
     --pad: 22px;
     --gap: 16px;
   }
@@ -57,7 +57,11 @@
     display: flex;
   }
   .canvas {
-    padding-top: 22px;
+    margin: 0;
+    min-height: calc(100dvh - 56px);
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-radius: 0;
   }
   .mobile-nav {
     padding: 0;
@@ -74,9 +78,7 @@
     --pad: 18px;
     --gap: 14px;
   }
-  .canvas {
-    padding-top: 18px;
-  }
+
   .quick-search {
     min-width: 36px;
     height: 36px;
@@ -176,27 +178,17 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px;
   }
-  .report-heading {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
   .filter-actions {
-    display: contents;
-  }
-  .filter-actions .export {
-    grid-area: 1/2;
-  }
-  .filter-actions .period {
-    grid-row: 2;
-    grid-column: 1/-1;
-    justify-self: start;
-    max-width: 58%;
-    padding-inline: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    gap: 6px;
+    width: 100%;
   }
   .filter-actions .author {
-    grid-row: 2;
-    grid-column: 1/-1;
-    justify-self: end;
-    max-width: 40%;
+    max-width: none;
+  }
+  .filter-actions .export svg {
+    display: none;
   }
   .filter-actions .btn {
     font-size: 12px;
@@ -400,7 +392,7 @@
   .people-table td button .identity {
     font-size: 13px;
   }
-  .pairs > div {
+  .pairs > button {
     gap: 6px;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 32px;
     font-size: 13px;
@@ -442,42 +434,18 @@
   }
 }
 @media (max-width: 400px) {
-  .filter-actions .author,
-  .filter-actions .period {
-    padding-inline: 6px;
-    gap: 4px;
-    max-width: calc(50% - 4px);
-  }
-  .filter-actions .period {
-    max-width: 55%;
-  }
-  .filter-actions .author {
-    max-width: 43%;
-  }
-  .filter-actions .btn svg {
-    width: 15px;
-  }
   .heat-key span:first-child {
     width: 100%;
   }
-}
-@media (max-width: 470px) {
-  .filter-actions .period {
-    width: calc(55% - 4px);
-  }
-  .filter-actions .author {
-    width: calc(45% - 4px);
-    max-width: none;
+  .filter-actions .author span {
+    white-space: normal;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }
 @media (max-width: 354px) {
-  .filter-actions .period > svg:first-child,
-  .filter-actions .author > svg:first-child {
-    display: none;
-  }
-  .report-heading .export svg {
-    display: none;
-  }
   .mobile-tools .locale > svg {
     display: none;
   }

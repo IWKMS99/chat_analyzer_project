@@ -1,5 +1,7 @@
 // A native WebView does not necessarily have a browser download shelf.
 // Pass bytes directly to a file picker. The page never learns the destination.
+import { makeCsv } from "./shared/csv";
+export { makeCsv } from "./shared/csv";
 import { desktop } from "./features/app/hooks/useUrlState";
 type NativeExport = {
   core: {
@@ -37,18 +39,6 @@ export async function download(content: Blob, filename: string) {
 }
 export function saveFile(filename: string, content: string, mime: string) {
   return download(new Blob([content], { type: mime }), filename);
-}
-
-function csvCell(value: unknown) {
-  let text = value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
-  // Treat cells from a chat as text even in spreadsheet programs that evaluate formulas.
-  // eslint-disable-next-line no-control-regex -- CSV readers may skip leading control bytes.
-  if (typeof value !== "number" && /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]/u.test(text)) text = "'" + text;
-  return '"' + text.replace(/"/g, '""') + '"';
-}
-
-export function makeCsv(rows: unknown[][]) {
-  return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 }
 
 export function saveCsv(filename: string, rows: unknown[][]) {

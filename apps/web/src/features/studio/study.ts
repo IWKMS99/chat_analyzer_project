@@ -6,7 +6,16 @@ import { recognition } from "./recognition";
 import { calendar, book, highlight, remember, sayings } from "./memories";
 import { questions } from "./questions";
 
+import { writeDiscussion } from "./discussions/export";
+import { discussions } from "./discussions/talks";
+import { readDiscussion } from "./discussions/reader";
+import { linkList, occurrences } from "./discussions/links";
 const tasks = {
+  discussions,
+  readDiscussion,
+  writeDiscussion,
+  linkList,
+  occurrences,
   excerpt,
   account,
   findAcross,

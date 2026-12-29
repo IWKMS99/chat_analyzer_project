@@ -1,5 +1,5 @@
 import { useMemo, useId, useEffect, useRef, type ReactNode } from "react";
-import { X, ArrowRight } from "lucide-react";
+import { X, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "../features/i18n/useI18n";
 import type { Kind } from "./message";
 
@@ -45,11 +45,13 @@ export function useFormat() {
     const duration = (s: number | null) =>
       s === null
         ? "—"
-        : s >= 3600
-          ? Math.floor(s / 3600) + L(" ч ", "h ") + Math.floor((s / 60) % 60) + L(" мин", "m")
-          : s >= 60
-            ? Math.floor(s / 60) + L(" мин ", "m ") + Math.floor(s % 60) + L(" с", "s")
-            : num(s) + L(" с", "s");
+        : s >= 86400
+          ? Math.floor(s / 86400) + L(" дн. ", "d ") + Math.floor((s / 3600) % 24) + L(" ч", "h")
+          : s >= 3600
+            ? Math.floor(s / 3600) + L(" ч ", "h ") + Math.floor((s / 60) % 60) + L(" мин", "m")
+            : s >= 60
+              ? Math.floor(s / 60) + L(" мин ", "m ") + Math.floor(s % 60) + L(" с", "s")
+              : num(s) + L(" с", "s");
     const kinds: Record<Kind, string> = {
       text: L("Текст", "Text"),
       photo: L("Фото", "Photos"),
@@ -169,11 +171,13 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
 export function Pager({
+  compact,
   offset,
   limit,
   total,
   onChange,
 }: {
+  compact?: string;
   offset: number;
   limit: number;
   total: number;
@@ -182,15 +186,25 @@ export function Pager({
   const { L, num } = useFormat();
   if (total <= limit) return null;
   return (
-    <div className="pager">
-      <button className="btn" disabled={!offset} onClick={() => onChange(offset - limit)}>
-        {L("Назад", "Previous")}
+    <div className="pager" role={compact ? "group" : undefined} aria-label={compact}>
+      <button
+        className={compact ? "icon-button" : "btn"}
+        disabled={!offset}
+        onClick={() => onChange(Math.max(0, offset - limit))}
+        aria-label={compact ? compact + " · " + L("Назад", "Previous") : undefined}
+      >
+        {compact ? <ChevronLeft size={17} /> : L("Назад", "Previous")}
       </button>
       <span>
         {num(offset + 1)}–{num(Math.min(offset + limit, total))} {L("из", "of")} {num(total)}
       </span>
-      <button className="btn" disabled={offset + limit >= total} onClick={() => onChange(offset + limit)}>
-        {L("Дальше", "Next")}
+      <button
+        className={compact ? "icon-button" : "btn"}
+        disabled={offset + limit >= total}
+        onClick={() => onChange(offset + limit)}
+        aria-label={compact ? compact + " · " + L("Дальше", "Next") : undefined}
+      >
+        {compact ? <ChevronRight size={17} /> : L("Дальше", "Next")}
       </button>
     </div>
   );

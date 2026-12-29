@@ -131,25 +131,24 @@ export function ArchiveDialog({
             }}
           >
             <FolderOpen size={28} />
-            <strong>{L("Выберите или перетащите result.json", "Choose or drop result.json")}</strong>
+            <strong>{L("Выбрать result.json", "Choose result.json")}</strong>
             <span>
               {L("Один или несколько JSON, всего до 128 МиБ", "One or more JSON files, 128 MiB total")}
             </span>
           </button>
           {library && (
             <button className="go" onClick={library}>
-              {L(
-                "Большой архив или голосовые? Открыть библиотеку",
-                "Large archive or voice notes? Open the library",
-              )}
+              {L("Открыть библиотеку", "Open library")}
             </button>
           )}
           <p className="privacy-note">
             <ShieldCheck />
             {L("Переписка останется на этом устройстве.", "Your chats stay on this device.")}
           </p>
-          <h3>{L("Как получить файл", "How to export")}</h3>
-          <Steps />
+          <details>
+            <summary>{L("Как получить файл", "How to export")}</summary>
+            <Steps />
+          </details>
         </>
       )}
       {!selection?.demo && (
@@ -164,7 +163,7 @@ export function ArchiveDialog({
 export function HelpDialog({ onClose, privacy = false }: { onClose: () => void; privacy?: boolean }) {
   const { L } = useFormat();
   return (
-    <Dialog title={L("Как это работает", "How it works")} onClose={onClose}>
+    <Dialog title={privacy ? L("Конфиденциальность", "Privacy") : L("Справка", "Help")} onClose={onClose}>
       <p>
         {L(
           "Демочат вымышленный. Откройте свой JSON или перетащите его на экран. В полном экспорте переключайте чаты по названию сверху.",
@@ -184,8 +183,8 @@ export function HelpDialog({ onClose, privacy = false }: { onClose: () => void; 
             </p>
             <p>
               {L(
-                "Библиотека хранит сообщения и расшифровки в зашифрованной базе. Она блокируется через 15 минут бездействия. Восстановить забытый пароль нельзя.",
-                "The library keeps messages and transcripts in an encrypted database. It locks after 15 minutes of inactivity. A forgotten password cannot be recovered.",
+                "Библиотека хранит сообщения и расшифровки в зашифрованной базе. Повторный импорт чата с тем же Telegram ID обновит его сообщения. Она блокируется через 15 минут бездействия. Восстановить забытый пароль нельзя.",
+                "The library keeps messages and transcripts in an encrypted database. Importing the same Telegram chat ID updates its messages. It locks after 15 minutes of inactivity. A forgotten password cannot be recovered.",
               )}
             </p>
             <p>
@@ -224,6 +223,36 @@ export function HelpDialog({ onClose, privacy = false }: { onClose: () => void; 
           {L(
             "Для времени ответа берём медиану прямых ответов другим людям, когда обе реплики есть в файле. Фильтр действует на ответ.",
             "Reply time is the median delay of explicit replies to other people when both messages exist. Filters apply to the reply.",
+          )}
+        </p>
+      </details>
+      <details className="help-topic">
+        <summary>{L("Разговоры и ответы", "Discussions and replies")}</summary>
+        <p>
+          {L(
+            "В «Разговорах» пауза разделяет переписку на группы от двух сообщений. Пик — самые насыщенные 10 минут внутри группы. В рейтинге участников начало беседы считаем после часа тишины или в начале чата.",
+            "A gap separates discussions of two or more messages. The peak covers the busiest 10 minutes. In participant rankings a conversation starts after an hour of silence or at the beginning of the chat.",
+          )}
+        </p>
+        <p>
+          {L(
+            "Для веток берём явные ответы Telegram. Вопросы ищем по вопросительному знаку в тексте или расшифровке. Учитываем только прямые ответы других участников. Ответы обычным текстом могут остаться незамеченными.",
+            "Threads follow Telegram replies. Questions use question marks in text or transcripts. Only direct replies from someone else count as answers. An ordinary follow-up may still answer the question.",
+          )}
+        </p>
+        <p>
+          {L(
+            "Поиск показывает разговор целиком, если в нём нашлось подходящее сообщение. Адреса из переписки разбираются на устройстве без обращения к сайтам.",
+            "A matching message brings up the entire discussion. Links are parsed locally without contacting the sites.",
+          )}
+        </p>
+      </details>
+      <details className="help-topic">
+        <summary>{L("Слова и сравнение периодов", "Terms and comparisons")}</summary>
+        <p>
+          {L(
+            "В рейтинг попадают до 100 слов длиной от 3 до 64 символов, кроме ссылок и частых служебных слов. Для сравнения используем весь словарь. Частоту считаем на 1 000 слов, активность авторов — на календарный день.",
+            "The ranking shows up to 100 words of 3–64 characters, excluding links and stop words. We compare the full vocabulary per 1,000 words and author activity per calendar day.",
           )}
         </p>
       </details>

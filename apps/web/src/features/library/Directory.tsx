@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChartColumn, ArrowUpRight, Trash2 } from "lucide-react";
+import { ChartColumn, CalendarDays, ArrowUpRight, Trash2 } from "lucide-react";
 import type { Stored } from "./bridge";
 import { Panel, Pager, Empty, useFormat, isoDay } from "../../shared/ui";
 
@@ -106,7 +106,10 @@ export function Directory({ chats, picked, mark, open, inspect, remove }: Props)
               title={L("Сводка и выбор дат", "Summary and dates")}
             >
               <strong dir="auto">{c.name}</strong>
-              <small>{range(isoDay(c.first), isoDay(c.last))}</small>
+              <small>
+                <CalendarDays size={14} />
+                {range(isoDay(c.first), isoDay(c.last))}
+              </small>
             </button>
             <span>{num(c.count)}</span>
             <button className="btn" onClick={() => open([c])}>
@@ -135,12 +138,6 @@ export function Directory({ chats, picked, mark, open, inspect, remove }: Props)
           window.scrollTo(0, 0);
         }}
       />
-      <p className="note">
-        {L(
-          "Нажмите на название, чтобы выбрать даты. При повторном импорте чата с тем же Telegram ID сообщения обновятся. Вложения останутся в папке выгрузки.",
-          "Choose a name to select dates. Importing the same Telegram chat ID updates its messages. Attachments stay in the export folder.",
-        )}
-      </p>
     </Panel>
   );
 }

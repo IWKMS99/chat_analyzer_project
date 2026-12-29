@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { ArrowRight, ArrowLeftRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ArrowLeftRight, ChevronRight, ChevronDown } from "lucide-react";
 import { useFormat, Empty, Panel, Avatar, initials } from "../../shared/ui";
 import { useStudio, useStudy } from "./studioContext";
 import { Loading } from "./Transcript";
@@ -492,18 +492,17 @@ export function Network() {
               onFocus={() => highlight(e.example)}
               onBlur={() => highlight(undefined)}
               onClick={() => inspect(e.example)}
+              title={L("Открыть первый ответ", "Show first reply")}
             >
               <span>{name(e.from)}</span>
               <ArrowRight size={14} />
               <span>{name(e.to)}</span>
               <b>{num(e.count)}</b>
+              <ChevronRight size={14} />
             </button>
           ))}
         </div>
         {!displayed.length && <Empty>{L("К этому месяцу ответов ещё нет.", "No replies yet.")}</Empty>}
-        <p className="note">
-          {L("Нажмите на строку, чтобы прочитать первый ответ.", "Choose a row to read the first reply.")}
-        </p>
       </Panel>
     </div>
   );

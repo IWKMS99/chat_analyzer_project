@@ -5,6 +5,8 @@ export { cut, monthEntries } from "../../shared/archive";
 
 export type Source = { chats: Chat[]; index: number; chat: Chat };
 export type Moment = {
+  parent?: { id: string; name: string; text: string; kind: Kind };
+  answers?: number;
   id: string;
   time: number;
   person: string;

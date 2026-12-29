@@ -14,8 +14,6 @@ import {
   Archive as ArchiveIcon,
   ShieldCheck,
   Languages,
-  Upload,
-  Send,
   LockKeyhole,
 } from "lucide-react";
 import mark from "../../mark.svg?inline";
@@ -107,12 +105,13 @@ function Sidebar({ page, go, show, selection }: Pick<Props, "page" | "go" | "sho
   return (
     <>
       <button className="btn main-action" onClick={() => show("open")}>
-        <Upload />
+        <FolderOpen />
         {importLabel}
       </button>
       <nav aria-label={L("Разделы", "Workspace")}>
         <div className="nav-gap" />
         {entry("overview")}
+        {entry("conversations")}
         {entry("people")}
         {entry("messages")}
         <hr />
@@ -127,15 +126,12 @@ function Sidebar({ page, go, show, selection }: Pick<Props, "page" | "go" | "sho
       <div className="side-bottom">
         <button onClick={() => show("help")}>
           <CircleHelp />
-          {L("Как это работает", "How it works")}
+          {L("Справка", "Help")}
         </button>
         {!server && (
           <button className="privacy" onClick={() => show("privacy")}>
             <ShieldCheck />
-            <span>
-              <b>{L("Локальный режим", "Local mode")}</b>
-              <small>{L("Файл остаётся у вас", "Files stay on your device")}</small>
-            </span>
+            {L("Приватность", "Privacy")}
           </button>
         )}
         {selection && !selection.demo && !server && !library && (
@@ -165,10 +161,18 @@ function Topbar({
     library = page === "library";
   const importLabel = L("Открыть чат", "Open chat");
   const allChats = group === "account";
+  const Title = page === "quiz" ? "div" : "h1";
   const searchLabel = allChats
     ? L("Поиск по архиву", "Search archive")
     : L("Поиск сообщений", "Search messages");
   const quickSearch = useCallback(() => {
+    const search = document.querySelector<HTMLInputElement>(
+      '#discussion-search,#across-search,#message-search,.lookup input[type="search"]',
+    );
+    if (search?.offsetWidth) {
+      search.focus();
+      return;
+    }
     go(allChats ? "across" : "messages");
     requestAnimationFrame(() =>
       document.getElementById(allChats ? "across-search" : "message-search")?.focus(),
@@ -217,30 +221,46 @@ function Topbar({
           <span>{server ? titles.server : L("На этом устройстве", "On this device")}</span>
         </div>
       ) : (
-        <button className="scope" onClick={() => show("chats")}>
-          {allChats ? <ArchiveIcon /> : <Send />}
-          <span>
-            {allChats
-              ? L("Открытые чаты", "Loaded chats") + " · " + (info?.chats.filter((c) => c.count).length || 0)
-              : chat?.name || "Chat Analyzer"}
-          </span>
-          {selection?.demo && <small>{L("Демо", "Demo")}</small>}
-          <ChevronDown size={16} />
-        </button>
+        <Title className="scope-title">
+          <button className="scope" onClick={() => show("chats")}>
+            {allChats && <ArchiveIcon />}
+            <span>
+              {allChats
+                ? L("Открытые чаты", "Loaded chats") +
+                  " · " +
+                  (info?.chats.filter((c) => c.count).length || 0)
+                : chat?.name || "Chat Analyzer"}
+            </span>
+            {selection?.demo && <small>{L("Демо", "Demo")}</small>}
+            <ChevronDown size={16} />
+          </button>
+        </Title>
       )}
       <div className="top-tools">
-        {!server && !library && (
-          <button
-            className="quick-search"
-            aria-label={searchLabel}
-            aria-keyshortcuts="/"
-            onClick={quickSearch}
-          >
-            <Search />
-            <span>{searchLabel}</span>
-            <kbd aria-hidden="true">/</kbd>
-          </button>
-        )}
+        {!server &&
+          !library &&
+          ![
+            "messages",
+            "across",
+            "phrases",
+            "voice",
+            "links",
+            "conversations",
+            "threads",
+            "inquiries",
+          ].includes(page) && (
+            <button
+              className="quick-search"
+              aria-label={searchLabel}
+              title={searchLabel + " (/)"}
+              aria-keyshortcuts="/"
+              onClick={quickSearch}
+            >
+              <Search />
+              <span>{searchLabel}</span>
+              <kbd aria-hidden="true">/</kbd>
+            </button>
+          )}
         {desktop && lock && !library && (
           <button
             className="icon-button"
